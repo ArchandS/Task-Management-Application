@@ -46,8 +46,8 @@ npm start
 ```
 
 Open `http://localhost:3000`. Two demo accounts are seeded automatically on first launch (or you can register a new account):
-- **Alex Rivera (Member)**: `alex@taskflow.dev` / `TaskFlow!2026`
-- **Maya Chen (Admin)**: `maya@taskflow.dev` / `TaskFlow!2026`
+- **murugan (Member)**: `alex@taskflow.dev` / `TaskFlow!2026`
+- **ganesh (Admin)**: `maya@taskflow.dev` / `TaskFlow!2026`
 
 ## Running Tests
 
