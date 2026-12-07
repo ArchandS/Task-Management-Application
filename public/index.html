@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem('color-scheme')??'light dark';}catch{}</script>
+  <title>TaskFlow — Full-Stack Task Management</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 28 28" width="28" height="28">
+          <rect x="2" y="2" width="24" height="24" rx="7" fill="currentColor" opacity="0.14"/>
+          <path d="M9 14.5l3.2 3.2L19.5 10.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <span class="brand-name">TaskFlow</span>
+          <span class="brand-tag">Real-time Workspace</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div id="ws-status" class="ws-pill" data-state="disconnected" hidden>
+          <span class="ws-dot" aria-hidden="true"></span>
+          <span id="ws-status-text">Offline</span>
+        </div>
+
+        <div class="theme-group" role="group" aria-label="Color theme">
+          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true">System</button>
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
+        </div>
+
+        <div id="user-menu" class="user-menu" hidden>
+          <div class="user-badge">
+            <span id="user-name-label" class="user-name"></span>
+            <span id="user-role-label" class="role-badge"></span>
+          </div>
+          <button type="button" id="logout-btn" class="btn btn-ghost">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-shell" tabindex="-1">
+    <!-- Auth View -->
+    <section id="auth-view" class="auth-layout" aria-labelledby="auth-heading" hidden>
+      <div class="auth-hero">
+        <span class="eyebrow">Full-Stack Architecture Demo</span>
+        <h1 id="auth-heading">Organize work, sync in real time.</h1>
+        <p class="hero-copy">
+          Create, prioritize, and track personal or team tasks backed by SQLite, session-cookie authorization, and live WebSocket synchronization.
+        </p>
+        <ul class="feature-list">
+          <li>Scrypt password hashing &amp; HttpOnly session cookies</li>
+          <li>Role &amp; ownership authorization for private vs. team tasks</li>
+          <li>Instant WebSocket updates across tabs and teammates</li>
+        </ul>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" id="tab-signin" class="auth-tab" aria-selected="true" aria-controls="panel-signin">Sign in</button>
+          <button type="button" role="tab" id="tab-signup" class="auth-tab" aria-selected="false" aria-controls="panel-signup">Create account</button>
+        </div>
+
+        <div id="auth-server-error" class="alert-banner" role="alert" hidden></div>
+
+        <!-- Sign In Form -->
+        <form id="signin-form" class="auth-form" aria-labelledby="tab-signin" novalidate>
+          <div class="field">
+            <label for="login-email">Email address <span aria-hidden="true">*</span></label>
+            <span id="login-email-hint" class="hint">Format: you@example.com</span>
+            <input
+              type="email"
+              id="login-email"
+              name="email"
+              autocomplete="username"
+              spellcheck="false"
+              enterkeyhint="next"
+              aria-describedby="login-email-hint"
+              data-error="login-email-error"
+              required
+            >
+            <div id="login-email-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter an email address in the format you@example.com.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password <span aria-hidden="true">*</span></label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="login-password"
+                name="password"
+                autocomplete="current-password"
+                enterkeyhint="done"
+                data-error="login-password-error"
+                required
+              >
+              <button
+                type="button"
+                class="toggle-password-btn"
+                data-toggle-for="login-password"
+                aria-pressed="false"
+                aria-label="Show password"
+                aria-describedby="pw-toggle-warning"
+              >Show</button>
+            </div>
+            <div id="login-password-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Please enter your password.
+            </div>
+          </div>
+
+          <button type="submit" id="signin-submit" class="btn btn-primary btn-block">Sign in</button>
+
+          <div class="demo-box">
+            <p class="demo-title">Quick demo sign-in</p>
+            <div class="demo-actions">
+              <button type="button" class="btn btn-secondary demo-login-btn" data-email="alex@taskflow.dev">
+                Alex (Member)
+              </button>
+              <button type="button" class="btn btn-secondary demo-login-btn" data-email="maya@taskflow.dev">
+                Maya (Admin)
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="signup-form" class="auth-form" aria-labelledby="tab-signup" hidden novalidate>
+          <div class="field">
+            <label for="signup-name">Full name <span aria-hidden="true">*</span></label>
+            <span id="signup-name-hint" class="hint">2–80 characters.</span>
+            <input
+              type="text"
+              id="signup-name"
+              name="name"
+              autocomplete="name"
+              minlength="2"
+              maxlength="80"
+              enterkeyhint="next"
+              aria-describedby="signup-name-hint"
+              data-error="signup-name-error"
+              required
+            >
+            <div id="signup-name-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter your name (at least 2 characters).
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="signup-email">Email address <span aria-hidden="true">*</span></label>
+            <span id="signup-email-hint" class="hint">Format: you@example.com</span>
+            <input
+              type="email"
+              id="signup-email"
+              name="email"
+              autocomplete="username"
+              spellcheck="false"
+              enterkeyhint="next"
+              aria-describedby="signup-email-hint"
+              data-error="signup-email-error"
+              required
+            >
+            <div id="signup-email-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter a valid email address in the format you@example.com.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="signup-password">New password <span aria-hidden="true">*</span></label>
+            <ul id="signup-password-rules" class="rules-list">
+              <li>At least 8 characters</li>
+              <li>Uppercase, lowercase, number, and symbol</li>
+            </ul>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="signup-password"
+                name="password"
+                autocomplete="new-password"
+                minlength="8"
+                pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[\W_]).{8,}"
+                enterkeyhint="done"
+                aria-describedby="signup-password-rules"
+                data-error="signup-password-error"
+                required
+              >
+              <button
+                type="button"
+                class="toggle-password-btn"
+                data-toggle-for="signup-password"
+                aria-pressed="false"
+                aria-label="Show password"
+                aria-describedby="pw-toggle-warning"
+              >Show</button>
+            </div>
+            <div id="signup-password-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Password must meet all requirements listed above.
+            </div>
+          </div>
+
+          <button type="submit" id="signup-submit" class="btn btn-primary btn-block">Create account</button>
+        </form>
+
+        <span id="pw-toggle-warning" class="visually-hidden">Warning: this will display your password on the screen.</span>
+      </div>
+    </section>
+
+    <!-- Workspace View -->
+    <section id="app-view" class="workspace" aria-labelledby="workspace-heading" hidden>
+      <div class="workspace-top">
+        <div>
+          <h1 id="workspace-heading">Task Workspace</h1>
+          <p id="workspace-subtitle" class="subtitle"></p>
+        </div>
+        <div class="workspace-actions">
+          <div class="view-toggle" role="group" aria-label="Layout view">
+            <button type="button" id="view-board-btn" class="view-btn" aria-pressed="true">Board</button>
+            <button type="button" id="view-list-btn" class="view-btn" aria-pressed="false">List</button>
+          </div>
+          <button type="button" id="new-task-btn" class="btn btn-primary">+ New task</button>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <section class="stats-grid" aria-label="Task summary">
+        <div class="stat-card">
+          <span class="stat-label">Total</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">To Do</span>
+          <strong id="stat-todo" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">In Progress</span>
+          <strong id="stat-progress" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Done</span>
+          <strong id="stat-done" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-progress-card">
+          <div class="stat-progress-head">
+            <span class="stat-label">Completion</span>
+            <strong id="stat-pct" class="stat-pct">0%</strong>
+          </div>
+          <progress id="completion-progress" max="100" value="0" aria-label="Task completion percentage"></progress>
+        </div>
+      </section>
+
+      <!-- Filters -->
+      <search>
+        <form id="filter-form" class="filter-bar" role="search">
+          <div class="filter-search">
+            <label for="search-input" class="visually-hidden">Search tasks</label>
+            <input
+              type="search"
+              id="search-input"
+              name="q"
+              placeholder="Search title, notes, or category…"
+              spellcheck="false"
+              enterkeyhint="search"
+            >
+          </div>
+          <div class="filter-selects">
+            <div class="inline-field">
+              <label for="filter-visibility">Scope</label>
+              <select id="filter-visibility" name="visibility">
+                <option value="all">All visible</option>
+                <option value="private">My private</option>
+                <option value="team">Team shared</option>
+              </select>
+            </div>
+            <div class="inline-field">
+              <label for="filter-priority">Priority</label>
+              <select id="filter-priority" name="priority">
+                <option value="all">All priorities</option>
+                <option value="urgent">Urgent</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div class="inline-field">
+              <label for="filter-status">Status</label>
+              <select id="filter-status" name="status">
+                <option value="all">All statuses</option>
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+            <button type="button" id="clear-filters-btn" class="btn btn-ghost">Reset</button>
+          </div>
+        </form>
+      </search>
+
+      <!-- Board View -->
+      <div id="board-view" class="board-grid">
+        <section class="board-col" data-status="todo" aria-labelledby="col-todo-heading">
+          <header class="col-header">
+            <h2 id="col-todo-heading">To Do</h2>
+            <span id="count-todo" class="col-count">0</span>
+          </header>
+          <ul id="list-todo" class="task-list" data-drop-status="todo"></ul>
+        </section>
+
+        <section class="board-col" data-status="in_progress" aria-labelledby="col-progress-heading">
+          <header class="col-header">
+            <h2 id="col-progress-heading">In Progress</h2>
+            <span id="count-in_progress" class="col-count">0</span>
+          </header>
+          <ul id="list-in_progress" class="task-list" data-drop-status="in_progress"></ul>
+        </section>
+
+        <section class="board-col" data-status="done" aria-labelledby="col-done-heading">
+          <header class="col-header">
+            <h2 id="col-done-heading">Done</h2>
+            <span id="count-done" class="col-count">0</span>
+          </header>
+          <ul id="list-done" class="task-list" data-drop-status="done"></ul>
+        </section>
+      </div>
+
+      <!-- List / Table View -->
+      <div id="list-view" class="table-wrap" hidden>
+        <table class="task-table">
+          <caption class="visually-hidden">Tasks list</caption>
+          <thead>
+            <tr>
+              <th scope="col">Task</th>
+              <th scope="col">Status</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Scope</th>
+              <th scope="col">Category</th>
+              <th scope="col">Due</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Create / Edit Task Dialog -->
+  <dialog id="task-dialog" class="modal-dialog" closedby="any" aria-labelledby="task-dialog-title">
+    <div class="dialog-header">
+      <h1 id="task-dialog-title">New task</h1>
+      <button type="button" id="task-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
+    </div>
+
+    <form id="task-form" class="dialog-form" novalidate>
+      <div id="task-form-error" class="alert-banner" role="alert" hidden></div>
+
+      <div class="field">
+        <label for="task-title">Title <span aria-hidden="true">*</span></label>
+        <span id="task-title-hint" class="hint">1–140 characters.</span>
+        <input
+          type="text"
+          id="task-title"
+          name="title"
+          maxlength="140"
+          aria-describedby="task-title-hint"
+          data-error="task-title-error"
+          autofocus
+          required
+        >
+        <div id="task-title-error" class="error-msg">
+          <span role="img" aria-label="Error">!</span> Please enter a task title.
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="task-description">Description</label>
+        <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add context, acceptance criteria, or notes…"></textarea>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="task-status">Status</label>
+          <select id="task-status" name="status">
+            <option value="todo">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="task-priority">Priority</label>
+          <select id="task-priority" name="priority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="task-category">Category</label>
+          <input type="text" id="task-category" name="category" maxlength="40" value="General" list="category-suggestions">
+          <datalist id="category-suggestions">
+            <option value="General"></option>
+            <option value="Backend"></option>
+            <option value="Frontend"></option>
+            <option value="UI/UX"></option>
+            <option value="QA"></option>
+            <option value="Planning"></option>
+            <option value="Security"></option>
+          </datalist>
+        </div>
+
+        <div class="field">
+          <label for="task-due-date">Due date</label>
+          <input type="date" id="task-due-date" name="due_date">
+        </div>
+      </div>
+
+      <fieldset class="visibility-fieldset">
+        <legend>Visibility &amp; authorization scope</legend>
+        <label class="radio-option">
+          <input type="radio" name="visibility" value="private" checked>
+          <span><strong>Private</strong> — Only visible and editable by you</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="visibility" value="team">
+          <span><strong>Team shared</strong> — Synced live with all signed-in teammates</span>
+        </label>
+      </fieldset>
+
+      <div class="dialog-footer">
+        <button type="button" id="task-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button type="submit" id="task-save-btn" class="btn btn-primary">Save task</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete Confirmation Dialog -->
+  <dialog id="delete-dialog" class="modal-dialog modal-sm" closedby="any" aria-labelledby="delete-dialog-title">
+    <div class="dialog-header">
+      <h1 id="delete-dialog-title">Delete this task?</h1>
+      <button type="button" id="delete-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
+    </div>
+    <p id="delete-dialog-body" class="dialog-body"></p>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Cancel</button>
+      <button type="submit" value="delete" class="btn btn-danger">Delete task</button>
+    </form>
+  </dialog>
+
+  <!-- Notifications Region (popover="manual" toasts) -->
+  <div id="toast-region" role="region" aria-label="Notifications" class="toast-region"></div>
+  <p class="visually-hidden">Screen reader announcements</p>
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
