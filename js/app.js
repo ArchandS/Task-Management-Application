@@ -1,0 +1,680 @@
+import { taskStore } from './storage.js';
+import { initThemeControls } from './theme.js';
+import { initAccessibilityEnhancements } from './validation.js';
+
+const STATUS_LABELS = {
+  todo: 'To Do',
+  in_progress: 'In Progress',
+  done: 'Done',
+};
+
+const PRIORITY_LABELS = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  urgent: 'Urgent',
+};
+
+const state = {
+  tasks: [],
+  viewMode: 'board',
+  mobileTab: 'all',
+  filters: {
+    q: '',
+    visibility: 'all',
+    priority: 'all',
+    status: 'all',
+  },
+  editingTaskId: null,
+  deletingTaskId: null,
+  dragTaskId: null,
+  installPromptEvent: null,
+};
+
+const el = {
+  installBtn: document.getElementById('install-app-btn'),
+  exportBtn: document.getElementById('export-btn'),
+  importBtn: document.getElementById('import-btn'),
+  importInput: document.getElementById('import-file-input'),
+
+  viewBoardBtn: document.getElementById('view-board-btn'),
+  viewListBtn: document.getElementById('view-list-btn'),
+  newTaskBtn: document.getElementById('new-task-btn'),
+  fabNewTaskBtn: document.getElementById('fab-new-task'),
+
+  statTotal: document.getElementById('stat-total'),
+  statTodo: document.getElementById('stat-todo'),
+  statProgress: document.getElementById('stat-progress'),
+  statDone: document.getElementById('stat-done'),
+  statPct: document.getElementById('stat-pct'),
+  completionProgress: document.getElementById('completion-progress'),
+
+  searchInput: document.getElementById('search-input'),
+  filterVisibility: document.getElementById('filter-visibility'),
+  filterPriority: document.getElementById('filter-priority'),
+  filterStatus: document.getElementById('filter-status'),
+  clearFiltersBtn: document.getElementById('clear-filters-btn'),
+
+  mobileStatusTabs: [...document.querySelectorAll('[data-mobile-tab]')],
+  boardView: document.getElementById('board-view'),
+  listView: document.getElementById('list-view'),
+  tableBody: document.getElementById('table-body'),
+
+  columns: {
+    todo: document.getElementById('list-todo'),
+    in_progress: document.getElementById('list-in_progress'),
+    done: document.getElementById('list-done'),
+  },
+  boardColEls: {
+    todo: document.querySelector('.board-col[data-status="todo"]'),
+    in_progress: document.querySelector('.board-col[data-status="in_progress"]'),
+    done: document.querySelector('.board-col[data-status="done"]'),
+  },
+  counts: {
+    todo: document.getElementById('count-todo'),
+    in_progress: document.getElementById('count-in_progress'),
+    done: document.getElementById('count-done'),
+  },
+
+  taskDialog: document.getElementById('task-dialog'),
+  taskDialogTitle: document.getElementById('task-dialog-title'),
+  taskDialogClose: document.getElementById('task-dialog-close'),
+  taskForm: document.getElementById('task-form'),
+  taskFormError: document.getElementById('task-form-error'),
+  taskTitle: document.getElementById('task-title'),
+  taskDescription: document.getElementById('task-description'),
+  taskStatus: document.getElementById('task-status'),
+  taskPriority: document.getElementById('task-priority'),
+  taskCategory: document.getElementById('task-category'),
+  taskDueDate: document.getElementById('task-due-date'),
+  taskCancelBtn: document.getElementById('task-cancel-btn'),
+  taskSaveBtn: document.getElementById('task-save-btn'),
+
+  deleteDialog: document.getElementById('delete-dialog'),
+  deleteDialogClose: document.getElementById('delete-dialog-close'),
+  deleteDialogBody: document.getElementById('delete-dialog-body'),
+
+  toastRegion: document.getElementById('toast-region'),
+  liveAnnouncer: document.getElementById('live-announcer'),
+};
+
+const a11y = initAccessibilityEnhancements(el.liveAnnouncer);
+initThemeControls();
+
+// Register Service Worker for offline mobile PWA support
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Ignore registration failure on unsupported/non-HTTPS contexts
+    });
+  });
+}
+
+// PWA Install prompt handling (Android Chrome / Edge / Desktop)
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  state.installPromptEvent = event;
+  if (el.installBtn) {
+    el.installBtn.hidden = false;
+  }
+});
+
+window.addEventListener('appinstalled', () => {
+  state.installPromptEvent = null;
+  if (el.installBtn) {
+    el.installBtn.hidden = true;
+  }
+  showToast('TaskFlow installed on your device.', 'success');
+});
+
+el.installBtn?.addEventListener('click', async () => {
+  if (!state.installPromptEvent) return;
+  state.installPromptEvent.prompt();
+  const choice = await state.installPromptEvent.userChoice;
+  state.installPromptEvent = null;
+  el.installBtn.hidden = true;
+  if (choice?.outcome === 'accepted') {
+    showToast('Installing TaskFlow…', 'success');
+  }
+});
+
+// Toast Notifications using Popover API
+const activeToasts = [];
+const supportsPopover = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+
+function layoutToasts() {
+  activeToasts.forEach((toast, idx) => {
+    toast.style.setProperty('--toast-index', String(idx));
+  });
+}
+
+function showToast(message, tone = 'info', duration = 3500) {
+  const toast = document.createElement('div');
+  toast.className = 'toast-item';
+  toast.setAttribute('popover', 'manual');
+  toast.dataset.tone = tone;
+  toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+
+  const text = document.createElement('span');
+  text.textContent = message;
+
+  const dismiss = document.createElement('button');
+  dismiss.type = 'button';
+  dismiss.className = 'icon-btn';
+  dismiss.setAttribute('aria-label', 'Dismiss notification');
+  dismiss.textContent = '×';
+
+  let timer = null;
+  const remove = () => {
+    clearTimeout(timer);
+    const idx = activeToasts.indexOf(toast);
+    if (idx !== -1) activeToasts.splice(idx, 1);
+    if (supportsPopover && toast.matches(':popover-open')) {
+      try {
+        toast.hidePopover();
+      } catch {
+        // Ignore
+      }
+    } else {
+      toast.classList.remove(':popover-open');
+    }
+    toast.remove();
+    layoutToasts();
+  };
+
+  dismiss.addEventListener('click', remove);
+  toast.append(text, dismiss);
+  el.toastRegion.append(toast);
+  activeToasts.push(toast);
+  layoutToasts();
+
+  if (supportsPopover) {
+    try {
+      toast.showPopover();
+    } catch {
+      toast.classList.add(':popover-open');
+    }
+  } else {
+    toast.classList.add(':popover-open');
+  }
+
+  timer = setTimeout(remove, duration);
+}
+
+function isOverdue(task) {
+  if (!task.due_date || task.status === 'done') return false;
+  const today = new Date().toISOString().slice(0, 10);
+  return task.due_date < today;
+}
+
+function formatDueDate(dueDate) {
+  if (!dueDate) return 'No due date';
+  const [y, m, d] = dueDate.split('-').map(Number);
+  if (!y || !m || !d) return dueDate;
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function makeBadge(text, extraClass = '') {
+  const span = document.createElement('span');
+  span.className = `badge ${extraClass}`.trim();
+  span.textContent = text;
+  return span;
+}
+
+function renderStats(tasks) {
+  const total = tasks.length;
+  const todo = tasks.filter((t) => t.status === 'todo').length;
+  const inProgress = tasks.filter((t) => t.status === 'in_progress').length;
+  const done = tasks.filter((t) => t.status === 'done').length;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  el.statTotal.textContent = String(total);
+  el.statTodo.textContent = String(todo);
+  el.statProgress.textContent = String(inProgress);
+  el.statDone.textContent = String(done);
+  el.statPct.textContent = `${pct}%`;
+  el.completionProgress.value = pct;
+}
+
+function createTaskCard(task) {
+  const li = document.createElement('li');
+  li.className = 'task-card-wrap';
+
+  const article = document.createElement('article');
+  article.className = 'task-card';
+  article.dataset.taskId = task.id;
+  article.draggable = true;
+  article.addEventListener('dragstart', (e) => {
+    state.dragTaskId = task.id;
+    article.classList.add('is-dragging');
+    e.dataTransfer?.setData('text/plain', task.id);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  });
+  article.addEventListener('dragend', () => {
+    state.dragTaskId = null;
+    article.classList.remove('is-dragging');
+  });
+
+  const top = document.createElement('div');
+  top.className = 'task-card-top';
+
+  const priorityClass =
+    task.priority === 'urgent' ? 'badge-urgent' : task.priority === 'high' ? 'badge-high' : '';
+  top.append(makeBadge(PRIORITY_LABELS[task.priority] || task.priority, priorityClass));
+  top.append(
+    makeBadge(
+      task.visibility === 'team' ? 'Team' : 'Personal',
+      task.visibility === 'team' ? 'badge-team' : '',
+    ),
+  );
+  if (task.category) {
+    top.append(makeBadge(task.category));
+  }
+  if (isOverdue(task)) {
+    top.append(makeBadge('Overdue', 'badge-overdue'));
+  }
+
+  const title = document.createElement('h3');
+  title.className = 'task-title';
+  title.textContent = task.title;
+
+  const desc = document.createElement('p');
+  desc.className = 'task-desc';
+  desc.textContent = task.description || 'No description provided.';
+
+  const meta = document.createElement('div');
+  meta.className = 'task-meta';
+  const dueSpan = document.createElement('span');
+  dueSpan.textContent = `Due: ${formatDueDate(task.due_date)}`;
+  meta.append(dueSpan);
+
+  const actions = document.createElement('div');
+  actions.className = 'task-actions';
+
+  const moveGroup = document.createElement('div');
+  moveGroup.className = 'task-move-group';
+  for (const targetStatus of ['todo', 'in_progress', 'done']) {
+    if (targetStatus === task.status) continue;
+    const moveBtn = document.createElement('button');
+    moveBtn.type = 'button';
+    moveBtn.className = 'btn btn-secondary btn-sm';
+    moveBtn.textContent = `→ ${STATUS_LABELS[targetStatus]}`;
+    moveBtn.addEventListener('click', () => handleStatusMove(task, targetStatus));
+    moveGroup.append(moveBtn);
+  }
+
+  const crudGroup = document.createElement('div');
+  crudGroup.className = 'task-crud-group';
+
+  const editBtn = document.createElement('button');
+  editBtn.type = 'button';
+  editBtn.className = 'btn btn-ghost btn-sm';
+  editBtn.textContent = 'Edit';
+  editBtn.addEventListener('click', () => openEditTaskDialog(task));
+
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'btn btn-danger btn-sm';
+  delBtn.textContent = 'Delete';
+  delBtn.addEventListener('click', () => openDeleteDialog(task));
+
+  crudGroup.append(editBtn, delBtn);
+  actions.append(moveGroup, crudGroup);
+
+  article.append(top, title, desc, meta, actions);
+  li.append(article);
+  return li;
+}
+
+function renderBoard(tasks) {
+  const buckets = { todo: [], in_progress: [], done: [] };
+  for (const task of tasks) {
+    if (buckets[task.status]) buckets[task.status].push(task);
+  }
+
+  for (const status of ['todo', 'in_progress', 'done']) {
+    const listEl = el.columns[status];
+    const items = buckets[status];
+    el.counts[status].textContent = String(items.length);
+    listEl.replaceChildren();
+
+    if (items.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'empty-state';
+      empty.textContent = `No ${STATUS_LABELS[status].toLowerCase()} tasks match your filters.`;
+      listEl.append(empty);
+    } else {
+      for (const task of items) {
+        listEl.append(createTaskCard(task));
+      }
+    }
+
+    const colEl = el.boardColEls[status];
+    if (colEl) {
+      const showCol = state.mobileTab === 'all' || state.mobileTab === status;
+      colEl.dataset.mobileVisible = showCol ? 'true' : 'false';
+    }
+  }
+}
+
+function renderTable(tasks) {
+  el.tableBody.replaceChildren();
+
+  if (tasks.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 7;
+    td.className = 'empty-state';
+    td.textContent = 'No tasks found. Tap + New task to create one.';
+    tr.append(td);
+    el.tableBody.append(tr);
+    return;
+  }
+
+  for (const task of tasks) {
+    const tr = document.createElement('tr');
+
+    const titleTd = document.createElement('td');
+    const strong = document.createElement('strong');
+    strong.textContent = task.title;
+    titleTd.append(strong);
+
+    const statusTd = document.createElement('td');
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', `Status for ${task.title}`);
+    for (const [val, label] of Object.entries(STATUS_LABELS)) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      opt.selected = task.status === val;
+      sel.append(opt);
+    }
+    sel.addEventListener('change', () => handleStatusMove(task, sel.value));
+    statusTd.append(sel);
+
+    const prioTd = document.createElement('td');
+    const prioClass =
+      task.priority === 'urgent' ? 'badge-urgent' : task.priority === 'high' ? 'badge-high' : '';
+    prioTd.append(makeBadge(PRIORITY_LABELS[task.priority] || task.priority, prioClass));
+
+    const visTd = document.createElement('td');
+    visTd.append(
+      makeBadge(
+        task.visibility === 'team' ? 'Team' : 'Personal',
+        task.visibility === 'team' ? 'badge-team' : '',
+      ),
+    );
+
+    const catTd = document.createElement('td');
+    catTd.textContent = task.category || 'General';
+
+    const dueTd = document.createElement('td');
+    dueTd.textContent = formatDueDate(task.due_date);
+    if (isOverdue(task)) {
+      dueTd.append(' ', makeBadge('Overdue', 'badge-overdue'));
+    }
+
+    const actTd = document.createElement('td');
+    const actWrap = document.createElement('div');
+    actWrap.className = 'table-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-ghost btn-sm';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => openEditTaskDialog(task));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-danger btn-sm';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', () => openDeleteDialog(task));
+
+    actWrap.append(editBtn, delBtn);
+    actTd.append(actWrap);
+
+    tr.append(titleTd, statusTd, prioTd, visTd, catTd, dueTd, actTd);
+    el.tableBody.append(tr);
+  }
+}
+
+function renderWorkspace() {
+  renderStats(state.tasks);
+  const isBoard = state.viewMode === 'board';
+  el.boardView.hidden = !isBoard;
+  el.listView.hidden = isBoard;
+  el.viewBoardBtn.setAttribute('aria-pressed', isBoard ? 'true' : 'false');
+  el.viewListBtn.setAttribute('aria-pressed', !isBoard ? 'true' : 'false');
+
+  for (const btn of el.mobileStatusTabs) {
+    btn.setAttribute('aria-pressed', btn.dataset.mobileTab === state.mobileTab ? 'true' : 'false');
+  }
+
+  if (isBoard) {
+    renderBoard(state.tasks);
+  } else {
+    renderTable(state.tasks);
+  }
+}
+
+function refreshTasks() {
+  state.tasks = taskStore.list(state.filters);
+  renderWorkspace();
+}
+
+function handleStatusMove(task, nextStatus) {
+  if (task.status === nextStatus) return;
+  const updated = taskStore.update(task.id, { status: nextStatus });
+  if (updated) {
+    refreshTasks();
+    showToast(`Moved "${updated.title}" to ${STATUS_LABELS[nextStatus]}.`, 'success');
+  }
+}
+
+// View mode & mobile status tabs
+el.viewBoardBtn.addEventListener('click', () => {
+  state.viewMode = 'board';
+  renderWorkspace();
+});
+
+el.viewListBtn.addEventListener('click', () => {
+  state.viewMode = 'list';
+  renderWorkspace();
+});
+
+for (const tab of el.mobileStatusTabs) {
+  tab.addEventListener('click', () => {
+    state.mobileTab = tab.dataset.mobileTab || 'all';
+    state.viewMode = 'board';
+    renderWorkspace();
+  });
+}
+
+// Filters
+let searchDebounce = null;
+el.searchInput.addEventListener('input', () => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    state.filters.q = el.searchInput.value.trim();
+    refreshTasks();
+  }, 150);
+});
+
+el.filterVisibility.addEventListener('change', () => {
+  state.filters.visibility = el.filterVisibility.value;
+  refreshTasks();
+});
+
+el.filterPriority.addEventListener('change', () => {
+  state.filters.priority = el.filterPriority.value;
+  refreshTasks();
+});
+
+el.filterStatus.addEventListener('change', () => {
+  state.filters.status = el.filterStatus.value;
+  refreshTasks();
+});
+
+el.clearFiltersBtn.addEventListener('click', () => {
+  state.filters = { q: '', visibility: 'all', priority: 'all', status: 'all' };
+  el.searchInput.value = '';
+  el.filterVisibility.value = 'all';
+  el.filterPriority.value = 'all';
+  el.filterStatus.value = 'all';
+  refreshTasks();
+});
+
+// Drag & Drop across Board Columns (desktop)
+for (const col of document.querySelectorAll('.board-col')) {
+  col.addEventListener('dragover', (e) => {
+    if (!state.dragTaskId) return;
+    e.preventDefault();
+    col.classList.add('drag-over');
+  });
+
+  col.addEventListener('dragleave', () => {
+    col.classList.remove('drag-over');
+  });
+
+  col.addEventListener('drop', (e) => {
+    e.preventDefault();
+    col.classList.remove('drag-over');
+    const taskId = e.dataTransfer?.getData('text/plain') || state.dragTaskId;
+    const targetStatus = col.dataset.status;
+    if (!taskId || !targetStatus) return;
+    const task = state.tasks.find((t) => t.id === taskId);
+    if (task) {
+      handleStatusMove(task, targetStatus);
+    }
+  });
+}
+
+// Create / Edit Task Dialog
+function openCreateTaskDialog() {
+  state.editingTaskId = null;
+  a11y.resetFormValidation(el.taskForm);
+  el.taskFormError.hidden = true;
+  el.taskDialogTitle.textContent = 'New task';
+  el.taskSaveBtn.textContent = 'Create task';
+  el.taskStatus.value = state.mobileTab !== 'all' ? state.mobileTab : 'todo';
+  el.taskPriority.value = 'medium';
+  el.taskCategory.value = 'General';
+  el.taskDueDate.value = '';
+  el.taskForm.querySelector('input[name="visibility"][value="private"]').checked = true;
+  el.taskDialog.showModal();
+}
+
+function openEditTaskDialog(task) {
+  state.editingTaskId = task.id;
+  a11y.resetFormValidation(el.taskForm);
+  el.taskFormError.hidden = true;
+  el.taskDialogTitle.textContent = 'Edit task';
+  el.taskSaveBtn.textContent = 'Save changes';
+  el.taskTitle.value = task.title;
+  el.taskDescription.value = task.description || '';
+  el.taskStatus.value = task.status;
+  el.taskPriority.value = task.priority;
+  el.taskCategory.value = task.category || 'General';
+  el.taskDueDate.value = task.due_date || '';
+  const visRadio = el.taskForm.querySelector(`input[name="visibility"][value="${task.visibility}"]`);
+  if (visRadio) visRadio.checked = true;
+  el.taskDialog.showModal();
+}
+
+el.newTaskBtn.addEventListener('click', openCreateTaskDialog);
+el.fabNewTaskBtn?.addEventListener('click', openCreateTaskDialog);
+el.taskDialogClose.addEventListener('click', () => el.taskDialog.close('cancel'));
+el.taskCancelBtn.addEventListener('click', () => el.taskDialog.close('cancel'));
+
+el.taskForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  el.taskFormError.hidden = true;
+  if (!a11y.triggerInvalidSubmit(el.taskForm)) return;
+
+  const payload = {
+    title: el.taskTitle.value.trim(),
+    description: el.taskDescription.value.trim(),
+    status: el.taskStatus.value,
+    priority: el.taskPriority.value,
+    category: el.taskCategory.value.trim() || 'General',
+    due_date: el.taskDueDate.value || null,
+    visibility: el.taskForm.querySelector('input[name="visibility"]:checked')?.value || 'private',
+  };
+
+  if (state.editingTaskId) {
+    const updated = taskStore.update(state.editingTaskId, payload);
+    if (updated) {
+      el.taskDialog.close('saved');
+      refreshTasks();
+      showToast(`Updated "${updated.title}".`, 'success');
+    }
+  } else {
+    const created = taskStore.create(payload);
+    el.taskDialog.close('saved');
+    refreshTasks();
+    showToast(`Created "${created.title}".`, 'success');
+  }
+});
+
+// Delete Confirmation Dialog
+function openDeleteDialog(task) {
+  state.deletingTaskId = task.id;
+  el.deleteDialogBody.textContent = `This will permanently remove "${task.title}" from this device.`;
+  el.deleteDialog.showModal();
+}
+
+el.deleteDialogClose.addEventListener('click', () => {
+  state.deletingTaskId = null;
+  el.deleteDialog.close('cancel');
+});
+
+el.deleteDialog.addEventListener('close', () => {
+  const targetId = state.deletingTaskId;
+  state.deletingTaskId = null;
+  if (el.deleteDialog.returnValue === 'delete' && targetId) {
+    taskStore.remove(targetId);
+    refreshTasks();
+    showToast('Task deleted.', 'info');
+  }
+});
+
+// Export / Import JSON backup (for moving tasks between phone & laptop)
+el.exportBtn?.addEventListener('click', () => {
+  const json = taskStore.exportJson();
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `taskflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Exported tasks backup.', 'success');
+});
+
+el.importBtn?.addEventListener('click', () => {
+  el.importInput?.click();
+});
+
+el.importInput?.addEventListener('change', async () => {
+  const file = el.importInput.files?.[0];
+  el.importInput.value = '';
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const count = taskStore.importJson(text);
+    refreshTasks();
+    showToast(`Imported ${count} tasks.`, 'success');
+  } catch (err) {
+    showToast(err.message || 'Could not import backup file.', 'error');
+  }
+});
+
+// Sync if changed in another tab on the same browser
+window.addEventListener('storage', (event) => {
+  if (event.key === 'taskflow.tasks.v1') {
+    refreshTasks();
+  }
+});
+
+refreshTasks();

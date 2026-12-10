@@ -1,0 +1,19 @@
+{
+  "name": "TaskFlow — Mobile Task Manager",
+  "short_name": "TaskFlow",
+  "description": "Mobile-first Kanban & list task manager with offline support.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c101b",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

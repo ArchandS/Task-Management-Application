@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TaskFlow">
+  <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem('color-scheme')??'light dark';}catch{}</script>
+  <title>TaskFlow — Mobile Task Manager</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 28 28" width="28" height="28">
+          <rect x="2" y="2" width="24" height="24" rx="7" fill="currentColor" opacity="0.14"/>
+          <path d="M9 14.5l3.2 3.2L19.5 10.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <span class="brand-name">TaskFlow</span>
+          <span class="brand-tag">Mobile Workspace</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="data-actions">
+          <button type="button" id="install-app-btn" class="btn btn-primary btn-sm" hidden>Install App</button>
+          <button type="button" id="export-btn" class="btn btn-ghost btn-sm" title="Export tasks as JSON">Export</button>
+          <button type="button" id="import-btn" class="btn btn-ghost btn-sm" title="Import tasks from JSON">Import</button>
+          <input type="file" id="import-file-input" accept="application/json,.json" hidden>
+        </div>
+
+        <div class="theme-group" role="group" aria-label="Color theme">
+          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true">System</button>
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-shell" tabindex="-1">
+    <section id="app-view" class="workspace" aria-labelledby="workspace-heading">
+      <div class="workspace-top">
+        <div>
+          <h1 id="workspace-heading">Task Workspace</h1>
+          <p class="subtitle">Offline-ready mobile task board saved on this device.</p>
+        </div>
+        <div class="workspace-actions">
+          <div class="view-toggle" role="group" aria-label="Layout view">
+            <button type="button" id="view-board-btn" class="view-btn" aria-pressed="true">Board</button>
+            <button type="button" id="view-list-btn" class="view-btn" aria-pressed="false">List</button>
+          </div>
+          <button type="button" id="new-task-btn" class="btn btn-primary">+ New task</button>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <section class="stats-grid" aria-label="Task summary">
+        <div class="stat-card">
+          <span class="stat-label">Total</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">To Do</span>
+          <strong id="stat-todo" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">In Progress</span>
+          <strong id="stat-progress" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Done</span>
+          <strong id="stat-done" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-progress-card">
+          <div class="stat-progress-head">
+            <span class="stat-label">Completion</span>
+            <strong id="stat-pct" class="stat-pct">0%</strong>
+          </div>
+          <progress id="completion-progress" max="100" value="0" aria-label="Task completion percentage"></progress>
+        </div>
+      </section>
+
+      <!-- Filters -->
+      <search>
+        <form id="filter-form" class="filter-bar" role="search">
+          <div class="filter-search">
+            <label for="search-input" class="visually-hidden">Search tasks</label>
+            <input
+              type="search"
+              id="search-input"
+              name="q"
+              placeholder="Search title, notes, or category…"
+              spellcheck="false"
+              enterkeyhint="search"
+            >
+          </div>
+          <div class="filter-selects">
+            <div class="inline-field">
+              <label for="filter-visibility">Scope</label>
+              <select id="filter-visibility" name="visibility">
+                <option value="all">All tasks</option>
+                <option value="private">Personal</option>
+                <option value="team">Team</option>
+              </select>
+            </div>
+            <div class="inline-field">
+              <label for="filter-priority">Priority</label>
+              <select id="filter-priority" name="priority">
+                <option value="all">All priorities</option>
+                <option value="urgent">Urgent</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div class="inline-field">
+              <label for="filter-status">Status</label>
+              <select id="filter-status" name="status">
+                <option value="all">All statuses</option>
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+            <button type="button" id="clear-filters-btn" class="btn btn-ghost">Reset</button>
+          </div>
+        </form>
+      </search>
+
+      <!-- Mobile Status Tabs -->
+      <div class="mobile-status-tabs" role="group" aria-label="Filter board column on mobile">
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="all" aria-pressed="true">All</button>
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="todo" aria-pressed="false">To Do</button>
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="in_progress" aria-pressed="false">In Progress</button>
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="done" aria-pressed="false">Done</button>
+      </div>
+
+      <!-- Board View -->
+      <div id="board-view" class="board-grid">
+        <section class="board-col" data-status="todo" data-mobile-visible="true" aria-labelledby="col-todo-heading">
+          <header class="col-header">
+            <h2 id="col-todo-heading">To Do</h2>
+            <span id="count-todo" class="col-count">0</span>
+          </header>
+          <ul id="list-todo" class="task-list" data-drop-status="todo"></ul>
+        </section>
+
+        <section class="board-col" data-status="in_progress" data-mobile-visible="true" aria-labelledby="col-progress-heading">
+          <header class="col-header">
+            <h2 id="col-progress-heading">In Progress</h2>
+            <span id="count-in_progress" class="col-count">0</span>
+          </header>
+          <ul id="list-in_progress" class="task-list" data-drop-status="in_progress"></ul>
+        </section>
+
+        <section class="board-col" data-status="done" data-mobile-visible="true" aria-labelledby="col-done-heading">
+          <header class="col-header">
+            <h2 id="col-done-heading">Done</h2>
+            <span id="count-done" class="col-count">0</span>
+          </header>
+          <ul id="list-done" class="task-list" data-drop-status="done"></ul>
+        </section>
+      </div>
+
+      <!-- List / Table View -->
+      <div id="list-view" class="table-wrap" hidden>
+        <table class="task-table">
+          <caption class="visually-hidden">Tasks list</caption>
+          <thead>
+            <tr>
+              <th scope="col">Task</th>
+              <th scope="col">Status</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Scope</th>
+              <th scope="col">Category</th>
+              <th scope="col">Due</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <button type="button" id="fab-new-task" class="fab-new-task" aria-label="Create new task">+ New</button>
+
+  <!-- Create / Edit Task Dialog -->
+  <dialog id="task-dialog" class="modal-dialog" closedby="any" aria-labelledby="task-dialog-title">
+    <div class="dialog-header">
+      <h1 id="task-dialog-title">New task</h1>
+      <button type="button" id="task-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
+    </div>
+
+    <form id="task-form" class="dialog-form" novalidate>
+      <div id="task-form-error" class="alert-banner" role="alert" hidden></div>
+
+      <div class="field">
+        <label for="task-title">Title <span aria-hidden="true">*</span></label>
+        <span id="task-title-hint" class="hint">1–140 characters.</span>
+        <input
+          type="text"
+          id="task-title"
+          name="title"
+          maxlength="140"
+          aria-describedby="task-title-hint"
+          data-error="task-title-error"
+          autofocus
+          required
+        >
+        <div id="task-title-error" class="error-msg">
+          <span role="img" aria-label="Error">!</span> Please enter a task title.
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="task-description">Description</label>
+        <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add context, notes, or checklist…"></textarea>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="task-status">Status</label>
+          <select id="task-status" name="status">
+            <option value="todo">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="task-priority">Priority</label>
+          <select id="task-priority" name="priority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field">
+          <label for="task-category">Category</label>
+          <input type="text" id="task-category" name="category" maxlength="40" value="General" list="category-suggestions">
+          <datalist id="category-suggestions">
+            <option value="General"></option>
+            <option value="Mobile"></option>
+            <option value="Planning"></option>
+            <option value="Work"></option>
+            <option value="Personal"></option>
+            <option value="Study"></option>
+          </datalist>
+        </div>
+
+        <div class="field">
+          <label for="task-due-date">Due date</label>
+          <input type="date" id="task-due-date" name="due_date">
+        </div>
+      </div>
+
+      <fieldset class="visibility-fieldset">
+        <legend>Scope</legend>
+        <label class="radio-option">
+          <input type="radio" name="visibility" value="private" checked>
+          <span><strong>Personal</strong> — Personal tasks and reminders</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="visibility" value="team">
+          <span><strong>Team</strong> — Shared or collaborative work items</span>
+        </label>
+      </fieldset>
+
+      <div class="dialog-footer">
+        <button type="button" id="task-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button type="submit" id="task-save-btn" class="btn btn-primary">Save task</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete Confirmation Dialog -->
+  <dialog id="delete-dialog" class="modal-dialog modal-sm" closedby="any" aria-labelledby="delete-dialog-title">
+    <div class="dialog-header">
+      <h1 id="delete-dialog-title">Delete this task?</h1>
+      <button type="button" id="delete-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
+    </div>
+    <p id="delete-dialog-body" class="dialog-body"></p>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Cancel</button>
+      <button type="submit" value="delete" class="btn btn-danger">Delete task</button>
+    </form>
+  </dialog>
+
+  <!-- Notifications Region (popover="manual" toasts) -->
+  <div id="toast-region" role="region" aria-label="Notifications" class="toast-region"></div>
+  <p class="visually-hidden">Screen reader announcements</p>
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
