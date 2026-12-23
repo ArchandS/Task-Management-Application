@@ -1,6 +1,7 @@
 import { taskStore } from './storage.js';
 import { initThemeControls } from './theme.js';
 import { initAccessibilityEnhancements } from './validation.js';
+import { createVoiceController, isVoiceSupported, parseVoiceTask } from './voice.js';
 
 const STATUS_LABELS = {
   todo: 'To Do',
@@ -39,8 +40,22 @@ const el = {
 
   viewBoardBtn: document.getElementById('view-board-btn'),
   viewListBtn: document.getElementById('view-list-btn'),
+  voiceTaskBtn: document.getElementById('voice-task-btn'),
   newTaskBtn: document.getElementById('new-task-btn'),
+  fabVoiceTaskBtn: document.getElementById('fab-voice-task'),
   fabNewTaskBtn: document.getElementById('fab-new-task'),
+
+  voiceDialog: document.getElementById('voice-dialog'),
+  voiceDialogClose: document.getElementById('voice-dialog-close'),
+  voiceOrb: document.getElementById('voice-orb'),
+  voiceStatusText: document.getElementById('voice-status-text'),
+  voiceTranscriptInput: document.getElementById('voice-transcript-input'),
+  voiceDetectedChips: document.getElementById('voice-detected-chips'),
+  voiceEditBtn: document.getElementById('voice-edit-btn'),
+  voiceSaveBtn: document.getElementById('voice-save-btn'),
+
+  dictateTitleBtn: document.getElementById('dictate-title-btn'),
+  dictateDescBtn: document.getElementById('dictate-desc-btn'),
 
   statTotal: document.getElementById('stat-total'),
   statTodo: document.getElementById('stat-todo'),
@@ -243,17 +258,21 @@ function createTaskCard(task) {
   const article = document.createElement('article');
   article.className = 'task-card';
   article.dataset.taskId = task.id;
-  article.draggable = true;
-  article.addEventListener('dragstart', (e) => {
-    state.dragTaskId = task.id;
-    article.classList.add('is-dragging');
-    e.dataTransfer?.setData('text/plain', task.id);
-    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-  });
-  article.addEventListener('dragend', () => {
-    state.dragTaskId = null;
-    article.classList.remove('is-dragging');
-  });
+  article.dataset.priority = task.priority || 'medium';
+  const isTouchDevice = window.matchMedia?.('(pointer: coarse)').matches;
+  article.draggable = !isTouchDevice;
+  if (!isTouchDevice) {
+    article.addEventListener('dragstart', (e) => {
+      state.dragTaskId = task.id;
+      article.classList.add('is-dragging');
+      e.dataTransfer?.setData('text/plain', task.id);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    });
+    article.addEventListener('dragend', () => {
+      state.dragTaskId = null;
+      article.classList.remove('is-dragging');
+    });
+  }
 
   const top = document.createElement('div');
   top.className = 'task-card-top';
@@ -668,6 +687,175 @@ el.importInput?.addEventListener('change', async () => {
   } catch (err) {
     showToast(err.message || 'Could not import backup file.', 'error');
   }
+});
+
+// Voice Assistant Modal + Inline Field Dictation
+let activeDictationTarget = null;
+
+function renderVoiceChips(rawText) {
+  if (!el.voiceDetectedChips) return;
+  const parsed = parseVoiceTask(rawText);
+  el.voiceDetectedChips.replaceChildren();
+  if (!rawText.trim()) return;
+
+  if (parsed.detected.length === 0) {
+    el.voiceDetectedChips.append(makeBadge('Status: To Do'));
+    return;
+  }
+
+  for (const label of parsed.detected) {
+    el.voiceDetectedChips.append(makeBadge(label, 'badge-team'));
+  }
+}
+
+const voiceModalController = createVoiceController({
+  onStart: () => {
+    if (el.voiceOrb) el.voiceOrb.dataset.listening = 'true';
+    if (el.voiceStatusText) el.voiceStatusText.textContent = 'Listening… tap mic to stop';
+  },
+  onTranscript: (text) => {
+    if (el.voiceTranscriptInput) {
+      el.voiceTranscriptInput.value = text;
+      renderVoiceChips(text);
+    }
+  },
+  onEnd: () => {
+    if (el.voiceOrb) el.voiceOrb.dataset.listening = 'false';
+    if (el.voiceStatusText) {
+      el.voiceStatusText.textContent = el.voiceTranscriptInput?.value.trim()
+        ? 'Review your task or tap mic to speak again'
+        : 'Tap the mic and speak your task';
+    }
+  },
+  onError: (msg) => {
+    if (el.voiceOrb) el.voiceOrb.dataset.listening = 'false';
+    if (el.voiceStatusText) el.voiceStatusText.textContent = msg;
+  },
+});
+
+function openVoiceDialog() {
+  if (!el.voiceDialog) return;
+  if (el.voiceTranscriptInput) el.voiceTranscriptInput.value = '';
+  renderVoiceChips('');
+  el.voiceDialog.showModal();
+
+  if (isVoiceSupported()) {
+    voiceModalController.start();
+  } else if (el.voiceStatusText) {
+    el.voiceStatusText.textContent =
+      'Voice recognition is not supported in this browser—you can type your task below.';
+  }
+}
+
+el.voiceTaskBtn?.addEventListener('click', openVoiceDialog);
+el.fabVoiceTaskBtn?.addEventListener('click', openVoiceDialog);
+
+el.voiceDialogClose?.addEventListener('click', () => {
+  voiceModalController.stop();
+  el.voiceDialog?.close('cancel');
+});
+
+el.voiceDialog?.addEventListener('close', () => {
+  voiceModalController.stop();
+});
+
+el.voiceOrb?.addEventListener('click', () => {
+  if (voiceModalController.isListening()) {
+    voiceModalController.stop();
+  } else {
+    voiceModalController.start();
+  }
+});
+
+el.voiceTranscriptInput?.addEventListener('input', () => {
+  renderVoiceChips(el.voiceTranscriptInput.value);
+});
+
+el.voiceSaveBtn?.addEventListener('click', () => {
+  const raw = el.voiceTranscriptInput?.value.trim() || '';
+  if (!raw) {
+    showToast('Speak or type a task first.', 'error');
+    el.voiceTranscriptInput?.focus();
+    return;
+  }
+
+  const parsed = parseVoiceTask(raw);
+  const created = taskStore.create({
+    title: parsed.title,
+    description: '',
+    status: parsed.status || (state.mobileTab !== 'all' ? state.mobileTab : 'todo'),
+    priority: parsed.priority,
+    category: 'General',
+    due_date: parsed.due_date,
+    visibility: parsed.visibility,
+  });
+
+  el.voiceDialog?.close('saved');
+  refreshTasks();
+  showToast(`Created "${created.title}".`, 'success');
+});
+
+el.voiceEditBtn?.addEventListener('click', () => {
+  const raw = el.voiceTranscriptInput?.value.trim() || '';
+  const parsed = parseVoiceTask(raw);
+  el.voiceDialog?.close('edit');
+  openCreateTaskDialog();
+  if (raw) {
+    el.taskTitle.value = parsed.title;
+    el.taskStatus.value = parsed.status || (state.mobileTab !== 'all' ? state.mobileTab : 'todo');
+    el.taskPriority.value = parsed.priority;
+    el.taskDueDate.value = parsed.due_date || '';
+    const visRadio = el.taskForm.querySelector(`input[name="visibility"][value="${parsed.visibility}"]`);
+    if (visRadio) visRadio.checked = true;
+  }
+});
+
+// Inline voice dictation inside the Create/Edit Task dialog
+const fieldDictationController = createVoiceController({
+  onStart: () => {
+    if (activeDictationTarget === 'title') {
+      el.dictateTitleBtn?.setAttribute('aria-pressed', 'true');
+    } else if (activeDictationTarget === 'description') {
+      el.dictateDescBtn?.setAttribute('aria-pressed', 'true');
+    }
+  },
+  onTranscript: (text) => {
+    if (activeDictationTarget === 'title') {
+      el.taskTitle.value = text.slice(0, 140);
+    } else if (activeDictationTarget === 'description') {
+      el.taskDescription.value = text.slice(0, 2000);
+    }
+  },
+  onEnd: () => {
+    el.dictateTitleBtn?.setAttribute('aria-pressed', 'false');
+    el.dictateDescBtn?.setAttribute('aria-pressed', 'false');
+    activeDictationTarget = null;
+  },
+  onError: (msg) => {
+    el.dictateTitleBtn?.setAttribute('aria-pressed', 'false');
+    el.dictateDescBtn?.setAttribute('aria-pressed', 'false');
+    activeDictationTarget = null;
+    showToast(msg, 'error');
+  },
+});
+
+function toggleFieldDictation(target) {
+  if (!isVoiceSupported()) {
+    showToast('Voice dictation is not supported in this browser—type normally.', 'error');
+    return;
+  }
+  if (fieldDictationController.isListening() && activeDictationTarget === target) {
+    fieldDictationController.stop();
+    return;
+  }
+  activeDictationTarget = target;
+  fieldDictationController.start();
+}
+
+el.dictateTitleBtn?.addEventListener('click', () => toggleFieldDictation('title'));
+el.dictateDescBtn?.addEventListener('click', () => toggleFieldDictation('description'));
+el.taskDialog?.addEventListener('close', () => {
+  fieldDictationController.stop();
 });
 
 // Sync if changed in another tab on the same browser

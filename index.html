@@ -61,6 +61,10 @@
             <button type="button" id="view-board-btn" class="view-btn" aria-pressed="true">Board</button>
             <button type="button" id="view-list-btn" class="view-btn" aria-pressed="false">List</button>
           </div>
+          <button type="button" id="voice-task-btn" class="btn btn-voice" aria-label="Add task by voice">
+            <span class="mic-icon" aria-hidden="true">🎙️</span>
+            <span>Voice add</span>
+          </button>
           <button type="button" id="new-task-btn" class="btn btn-primary">+ New task</button>
         </div>
       </div>
@@ -195,7 +199,49 @@
     </section>
   </main>
 
-  <button type="button" id="fab-new-task" class="fab-new-task" aria-label="Create new task">+ New</button>
+  <div class="fab-stack">
+    <button type="button" id="fab-voice-task" class="fab-btn fab-voice" aria-label="Add task using voice">
+      <span aria-hidden="true">🎙️</span>
+    </button>
+    <button type="button" id="fab-new-task" class="fab-btn fab-new-task" aria-label="Create new task">+ New</button>
+  </div>
+
+  <!-- Voice Assistant Dialog -->
+  <dialog id="voice-dialog" class="modal-dialog modal-sm voice-dialog" closedby="any" aria-labelledby="voice-dialog-title">
+    <div class="dialog-header">
+      <h1 id="voice-dialog-title">Voice Task Assistant</h1>
+      <button type="button" id="voice-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
+    </div>
+
+    <div class="voice-body">
+      <button type="button" id="voice-orb" class="voice-orb" data-listening="false" aria-label="Tap to start or stop listening">
+        <span class="voice-orb-ring" aria-hidden="true"></span>
+        <span class="voice-orb-core" aria-hidden="true">🎙️</span>
+      </button>
+
+      <p id="voice-status-text" class="voice-status">Tap the mic and speak your task</p>
+
+      <div class="voice-transcript-box">
+        <label for="voice-transcript-input" class="visually-hidden">Spoken or typed task text</label>
+        <textarea
+          id="voice-transcript-input"
+          rows="3"
+          placeholder='Try: "Buy groceries tomorrow urgent" or "Review slides for team"'
+        ></textarea>
+      </div>
+
+      <div id="voice-detected-chips" class="voice-chips" aria-live="polite"></div>
+
+      <p class="voice-hint">
+        Say words like <strong>urgent</strong>, <strong>high priority</strong>, <strong>today</strong>, <strong>tomorrow</strong>, or <strong>team</strong>—or type/edit above.
+      </p>
+    </div>
+
+    <div class="dialog-footer voice-footer">
+      <button type="button" id="voice-edit-btn" class="btn btn-secondary">Edit &amp; Type</button>
+      <button type="button" id="voice-save-btn" class="btn btn-primary">Save task</button>
+    </div>
+  </dialog>
 
   <!-- Create / Edit Task Dialog -->
   <dialog id="task-dialog" class="modal-dialog" closedby="any" aria-labelledby="task-dialog-title">
@@ -208,8 +254,13 @@
       <div id="task-form-error" class="alert-banner" role="alert" hidden></div>
 
       <div class="field">
-        <label for="task-title">Title <span aria-hidden="true">*</span></label>
-        <span id="task-title-hint" class="hint">1–140 characters.</span>
+        <div class="field-head-row">
+          <label for="task-title">Title <span aria-hidden="true">*</span></label>
+          <button type="button" id="dictate-title-btn" class="btn btn-ghost btn-xs dictate-btn" aria-pressed="false" title="Dictate title by voice">
+            <span aria-hidden="true">🎙️</span> Voice
+          </button>
+        </div>
+        <span id="task-title-hint" class="hint">1–140 characters. Type or tap Voice to speak.</span>
         <input
           type="text"
           id="task-title"
@@ -226,7 +277,12 @@
       </div>
 
       <div class="field">
-        <label for="task-description">Description</label>
+        <div class="field-head-row">
+          <label for="task-description">Description</label>
+          <button type="button" id="dictate-desc-btn" class="btn btn-ghost btn-xs dictate-btn" aria-pressed="false" title="Dictate description by voice">
+            <span aria-hidden="true">🎙️</span> Voice
+          </button>
+        </div>
         <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add context, notes, or checklist…"></textarea>
       </div>
 

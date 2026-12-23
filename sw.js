@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taskflow-pwa-v1';
+const CACHE_NAME = 'taskflow-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const APP_SHELL = [
   './js/storage.js',
   './js/theme.js',
   './js/validation.js',
+  './js/voice.js',
 ];
 
 self.addEventListener('install', (event) => {
