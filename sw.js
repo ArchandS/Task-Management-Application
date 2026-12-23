@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taskflow-pwa-v3';
+const CACHE_NAME = 'taskflow-pwa-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const APP_SHELL = [
   './icon.svg',
   './js/app.js',
   './js/i18n.js',
+  './js/profile.js',
   './js/reminders.js',
   './js/storage.js',
   './js/theme.js',

@@ -1174,6 +1174,159 @@ dialog::backdrop {
   border-color: color-mix(in srgb, var(--success) 40%, transparent);
 }
 
+.btn-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 12%, var(--bg-subtle));
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border-color));
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.profile-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.profile-avatar {
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #6366f1, #2563eb);
+  color: #ffffff;
+  font-size: 1.35rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.profile-hero-meta {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+.profile-display-name {
+  font-size: 1.125rem;
+}
+
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.profile-stat {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.5rem;
+  text-align: center;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.profile-stat-val {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.profile-stat-lbl {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.profile-form {
+  display: grid;
+  gap: 0.65rem;
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--border-color);
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.friends-section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.friends-heading {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.friends-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.friend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.friend-row.is-me {
+  border-color: var(--brand);
+}
+
+.friend-info {
+  display: grid;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+.friend-bio {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friend-scores {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.friend-banner {
+  background: color-mix(in srgb, var(--brand) 12%, var(--bg-subtle));
+  border-color: var(--brand);
+  color: var(--text-primary);
+}
+
+@media (max-width: 520px) {
+  .profile-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .voice-orb {
   position: relative;
   inline-size: 84px;

@@ -1,5 +1,16 @@
 import { applyTranslations, getLang, setLang, t } from './i18n.js';
 import {
+  buildProfileShareUrl,
+  decodeFriendFromUrl,
+  getLevelInfo,
+  loadFriends,
+  loadProfile,
+  recordTaskCompletion,
+  removeFriend,
+  saveFriend,
+  updateProfileDetails,
+} from './profile.js';
+import {
   formatTime12h,
   getNotificationState,
   requestNotificationPermission,
@@ -50,6 +61,25 @@ const state = {
 };
 
 const el = {
+  profileBtn: document.getElementById('profile-btn'),
+  headerStreak: document.getElementById('header-streak'),
+  headerPoints: document.getElementById('header-points'),
+  profileDialog: document.getElementById('profile-dialog'),
+  profileDialogClose: document.getElementById('profile-dialog-close'),
+  friendHighlightBanner: document.getElementById('friend-highlight-banner'),
+  profileAvatar: document.getElementById('profile-avatar'),
+  profileDisplayName: document.getElementById('profile-display-name'),
+  profileLevelBadge: document.getElementById('profile-level-badge'),
+  profileStreakVal: document.getElementById('profile-streak-val'),
+  profileBestVal: document.getElementById('profile-best-val'),
+  profilePointsVal: document.getElementById('profile-points-val'),
+  profileCompletedVal: document.getElementById('profile-completed-val'),
+  profileForm: document.getElementById('profile-form'),
+  profileNameInput: document.getElementById('profile-name-input'),
+  profileBioInput: document.getElementById('profile-bio-input'),
+  shareProfileBtn: document.getElementById('share-profile-btn'),
+  friendsList: document.getElementById('friends-list'),
+
   installBtn: document.getElementById('install-app-btn'),
   alertsBtn: document.getElementById('alerts-btn'),
   alertsBtnText: document.getElementById('alerts-btn-text'),
@@ -520,8 +550,16 @@ function handleStatusMove(task, nextStatus) {
   if (task.status === nextStatus) return;
   const updated = taskStore.update(task.id, { status: nextStatus });
   if (updated) {
+    let rewardMsg = '';
+    if (nextStatus === 'done') {
+      const reward = recordTaskCompletion(updated);
+      renderHeaderProfile();
+      if (reward.pointsEarned > 0) {
+        rewardMsg = ` 🔥 +${reward.pointsEarned} pts (${reward.profile.currentStreak}-day streak!)`;
+      }
+    }
     refreshTasks();
-    showToast(`Moved "${updated.title}" to ${getStatusLabel(nextStatus)}.`, 'success');
+    showToast(`Moved "${updated.title}" to ${getStatusLabel(nextStatus)}.${rewardMsg}`, 'success');
   }
 }
 
@@ -670,12 +708,20 @@ el.taskForm.addEventListener('submit', async (e) => {
   if (state.editingTaskId) {
     const updated = taskStore.update(state.editingTaskId, payload);
     if (updated) {
+      if (updated.status === 'done') {
+        recordTaskCompletion(updated);
+        renderHeaderProfile();
+      }
       el.taskDialog.close('saved');
       refreshTasks();
       showToast(`Updated "${updated.title}".`, 'success');
     }
   } else {
     const created = taskStore.create(payload);
+    if (created.status === 'done') {
+      recordTaskCompletion(created);
+      renderHeaderProfile();
+    }
     el.taskDialog.close('saved');
     refreshTasks();
     showToast(`Created "${created.title}".`, 'success');
@@ -978,13 +1024,172 @@ startReminderScheduler({
   },
 });
 
+// Profile, Streaks & Friends Leaderboard
+function renderHeaderProfile() {
+  const profile = loadProfile();
+  if (el.headerStreak) el.headerStreak.textContent = String(profile.currentStreak);
+  if (el.headerPoints) el.headerPoints.textContent = String(profile.points);
+}
+
+function renderProfileDialog(highlightedFriend = null) {
+  const profile = loadProfile();
+  const level = getLevelInfo(profile.points);
+
+  if (el.profileAvatar) {
+    el.profileAvatar.textContent = (profile.name || 'Y').trim().charAt(0).toUpperCase();
+  }
+  if (el.profileDisplayName) el.profileDisplayName.textContent = profile.name;
+  if (el.profileLevelBadge) {
+    el.profileLevelBadge.textContent = `${level.emoji} Lv ${level.level} · ${level.title}`;
+  }
+  if (el.profileStreakVal) el.profileStreakVal.textContent = String(profile.currentStreak);
+  if (el.profileBestVal) el.profileBestVal.textContent = String(profile.bestStreak);
+  if (el.profilePointsVal) el.profilePointsVal.textContent = String(profile.points);
+  if (el.profileCompletedVal) el.profileCompletedVal.textContent = String(profile.totalCompleted);
+  if (el.profileNameInput) el.profileNameInput.value = profile.name;
+  if (el.profileBioInput) el.profileBioInput.value = profile.bio || '';
+
+  if (el.friendHighlightBanner) {
+    if (highlightedFriend) {
+      el.friendHighlightBanner.textContent = `👋 ${highlightedFriend.name}: 🔥 ${highlightedFriend.currentStreak}-day streak · ⭐ ${highlightedFriend.points} pts (${highlightedFriend.bio || 'TaskFlow'})`;
+      el.friendHighlightBanner.hidden = false;
+    } else {
+      el.friendHighlightBanner.hidden = true;
+    }
+  }
+
+  if (el.friendsList) {
+    const friends = loadFriends();
+    el.friendsList.replaceChildren();
+
+    const combined = [
+      {
+        id: '__me__',
+        name: `${profile.name} (You)`,
+        bio: profile.bio,
+        points: profile.points,
+        currentStreak: profile.currentStreak,
+        isMe: true,
+      },
+      ...friends.map((f) => ({ ...f, isMe: false })),
+    ].sort((a, b) => b.points - a.points || b.currentStreak - a.currentStreak);
+
+    if (friends.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'empty-state';
+      empty.textContent = t('friendsEmpty');
+      el.friendsList.append(empty);
+    } else {
+      for (const entry of combined) {
+        const li = document.createElement('li');
+        li.className = `friend-row${entry.isMe ? ' is-me' : ''}`;
+
+        const info = document.createElement('div');
+        info.className = 'friend-info';
+        const strong = document.createElement('strong');
+        strong.textContent = entry.name;
+        const bio = document.createElement('span');
+        bio.className = 'friend-bio';
+        bio.textContent = entry.bio || 'TaskFlow';
+        info.append(strong, bio);
+
+        const scores = document.createElement('div');
+        scores.className = 'friend-scores';
+        const streakSpan = document.createElement('span');
+        streakSpan.textContent = `🔥 ${entry.currentStreak}`;
+        const ptsSpan = document.createElement('span');
+        ptsSpan.textContent = `⭐ ${entry.points}`;
+        scores.append(streakSpan, ptsSpan);
+
+        if (!entry.isMe) {
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'icon-btn';
+          rmBtn.setAttribute('aria-label', `Remove ${entry.name}`);
+          rmBtn.textContent = '×';
+          rmBtn.addEventListener('click', () => {
+            removeFriend(entry.id);
+            renderProfileDialog();
+          });
+          scores.append(rmBtn);
+        }
+
+        li.append(info, scores);
+        el.friendsList.append(li);
+      }
+    }
+  }
+}
+
+el.profileBtn?.addEventListener('click', () => {
+  renderProfileDialog();
+  el.profileDialog?.showModal();
+});
+
+el.profileDialogClose?.addEventListener('click', () => {
+  el.profileDialog?.close('cancel');
+});
+
+el.profileForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  updateProfileDetails({
+    name: el.profileNameInput?.value,
+    bio: el.profileBioInput?.value,
+  });
+  renderHeaderProfile();
+  renderProfileDialog();
+  showToast('Profile saved.', 'success');
+});
+
+el.shareProfileBtn?.addEventListener('click', async () => {
+  const profile = updateProfileDetails({
+    name: el.profileNameInput?.value,
+    bio: el.profileBioInput?.value,
+  });
+  renderHeaderProfile();
+  const shareUrl = buildProfileShareUrl(profile);
+  const shareText = `Check out my TaskFlow streak! 🔥 ${profile.currentStreak}-day streak · ⭐ ${profile.points} pts`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `${profile.name}'s TaskFlow Streak`,
+        text: shareText,
+        url: shareUrl,
+      });
+      return;
+    } catch {
+      // Fall back to clipboard copy
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast('Profile link copied! Send it to your friends.', 'success');
+  } catch {
+    showToast('Copy this link from your address bar after sharing.', 'info');
+  }
+});
+
 // Sync if changed in another tab on the same browser
 window.addEventListener('storage', (event) => {
   if (event.key === 'taskflow.tasks.v1') {
     refreshTasks();
+  } else if (event.key === 'taskflow.profile.v1') {
+    renderHeaderProfile();
   }
 });
 
 applyTranslations();
 updateAlertsButton();
+renderHeaderProfile();
 refreshTasks();
+
+const incomingFriend = decodeFriendFromUrl();
+if (incomingFriend) {
+  saveFriend(incomingFriend);
+  const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+  window.history.replaceState({}, '', cleanUrl);
+  renderProfileDialog(incomingFriend);
+  el.profileDialog?.showModal();
+}

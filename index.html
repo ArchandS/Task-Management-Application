@@ -34,6 +34,10 @@
 
       <div class="header-controls">
         <div class="data-actions">
+          <button type="button" id="profile-btn" class="btn btn-streak btn-sm" title="Profile, Streaks &amp; Friends">
+            <span>🔥 <strong id="header-streak">0</strong></span>
+            <span>⭐ <strong id="header-points">0</strong></span>
+          </button>
           <button type="button" id="install-app-btn" class="btn btn-primary btn-sm" data-i18n="installApp" hidden>Install App</button>
           <button type="button" id="alerts-btn" class="btn btn-ghost btn-sm" title="Enable scheduled task notifications">🔔 <span id="alerts-btn-text" data-i18n="alertsEnable">Alerts</span></button>
           <button type="button" id="export-btn" class="btn btn-ghost btn-sm" title="Export tasks as JSON" data-i18n="exportBtn">Export</button>
@@ -379,6 +383,68 @@
         <button type="submit" id="task-save-btn" class="btn btn-primary">Save task</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Profile, Streaks & Friends Dialog -->
+  <dialog id="profile-dialog" class="modal-dialog" closedby="any" aria-labelledby="profile-dialog-title">
+    <div class="dialog-header">
+      <h1 id="profile-dialog-title" data-i18n="profileTitle">Profile &amp; Streaks</h1>
+      <button type="button" id="profile-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
+    </div>
+
+    <div class="profile-body">
+      <div id="friend-highlight-banner" class="alert-banner friend-banner" hidden></div>
+
+      <div class="profile-hero">
+        <div id="profile-avatar" class="profile-avatar" aria-hidden="true">Y</div>
+        <div class="profile-hero-meta">
+          <strong id="profile-display-name" class="profile-display-name">You</strong>
+          <span id="profile-level-badge" class="badge badge-team">🌱 Lv 1 · Starter</span>
+        </div>
+      </div>
+
+      <div class="profile-stats-grid">
+        <div class="profile-stat">
+          <span class="profile-stat-val">🔥 <span id="profile-streak-val">0</span></span>
+          <span class="profile-stat-lbl" data-i18n="streakLabel">Day Streak</span>
+        </div>
+        <div class="profile-stat">
+          <span class="profile-stat-val">🏆 <span id="profile-best-val">0</span></span>
+          <span class="profile-stat-lbl" data-i18n="bestStreakLabel">Best Streak</span>
+        </div>
+        <div class="profile-stat">
+          <span class="profile-stat-val">⭐ <span id="profile-points-val">0</span></span>
+          <span class="profile-stat-lbl" data-i18n="pointsLabel">Points</span>
+        </div>
+        <div class="profile-stat">
+          <span class="profile-stat-val">✅ <span id="profile-completed-val">0</span></span>
+          <span class="profile-stat-lbl" data-i18n="completedLabel">Completed</span>
+        </div>
+      </div>
+
+      <form id="profile-form" class="profile-form">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="profile-name-input" data-i18n="profileNameLabel">Your name</label>
+            <input type="text" id="profile-name-input" maxlength="40" required>
+          </div>
+          <div class="field">
+            <label for="profile-bio-input" data-i18n="profileBioLabel">Daily goal / bio</label>
+            <input type="text" id="profile-bio-input" maxlength="100" placeholder="e.g. Daily LeetCode">
+          </div>
+        </div>
+        <div class="profile-actions">
+          <button type="submit" class="btn btn-secondary btn-sm" data-i18n="profileSaveBtn">Save profile</button>
+          <button type="button" id="share-profile-btn" class="btn btn-primary btn-sm" data-i18n="shareProfileBtn">Share with Friends</button>
+        </div>
+        <p class="hint" data-i18n="shareHint">Send your link on WhatsApp or copy it so friends can see your streak and points.</p>
+      </form>
+
+      <div class="friends-section">
+        <h2 class="friends-heading" data-i18n="friendsHeading">Friends Leaderboard</h2>
+        <ul id="friends-list" class="friends-list"></ul>
+      </div>
+    </div>
   </dialog>
 
   <!-- Delete Confirmation Dialog -->
