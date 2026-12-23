@@ -229,6 +229,7 @@ body {
 }
 
 .theme-group,
+.lang-group,
 .view-toggle {
   display: inline-flex;
   background: var(--bg-subtle);
@@ -1147,6 +1148,30 @@ dialog::backdrop {
   justify-items: center;
   gap: 0.85rem;
   text-align: center;
+}
+
+.voice-lang-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.badge-repeat {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+}
+
+.badge-time {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+#alerts-btn[data-state="granted"] {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
 }
 
 .voice-orb {

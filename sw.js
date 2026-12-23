@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taskflow-pwa-v2';
+const CACHE_NAME = 'taskflow-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,8 @@ const APP_SHELL = [
   './manifest.webmanifest',
   './icon.svg',
   './js/app.js',
+  './js/i18n.js',
+  './js/reminders.js',
   './js/storage.js',
   './js/theme.js',
   './js/validation.js',
@@ -49,6 +51,18 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cached || caches.match('./index.html'));
 
       return cached || networkFetch;
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      if (clients.length > 0) {
+        return clients[0].focus();
+      }
+      return self.clients.openWindow('./');
     }),
   );
 });

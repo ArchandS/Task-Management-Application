@@ -1,6 +1,14 @@
 const TASKS_KEY = 'taskflow.tasks.v1';
 const SEEDED_KEY = 'taskflow.seeded.v1';
 
+export function getTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function createId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -11,7 +19,54 @@ function createId() {
 function addDays(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function normalizeTask(t) {
+  return {
+    id: t.id || createId(),
+    title: String(t.title || '').trim(),
+    description: String(t.description || '').trim(),
+    status: ['todo', 'in_progress', 'done'].includes(t.status) ? t.status : 'todo',
+    priority: ['low', 'medium', 'high', 'urgent'].includes(t.priority) ? t.priority : 'medium',
+    category: String(t.category || 'General').trim() || 'General',
+    visibility: t.visibility === 'team' ? 'team' : 'private',
+    due_date: t.due_date || null,
+    repeat: ['none', 'daily', 'weekdays', 'weekly'].includes(t.repeat) ? t.repeat : 'none',
+    reminder_time: /^\d{2}:\d{2}$/.test(t.reminder_time || '') ? t.reminder_time : null,
+    last_completed_date: t.last_completed_date || null,
+    last_notified_date: t.last_notified_date || null,
+    created_at: t.created_at || new Date().toISOString(),
+    updated_at: t.updated_at || new Date().toISOString(),
+  };
+}
+
+function isWeekday(date = new Date()) {
+  const day = date.getDay();
+  return day >= 1 && day <= 5;
+}
+
+function daysBetweenIso(fromIso, toIso) {
+  const a = new Date(`${fromIso}T00:00:00`);
+  const b = new Date(`${toIso}T00:00:00`);
+  return Math.round((b - a) / 86_400_000);
+}
+
+/**
+ * Automatically reset completed recurring tasks (e.g. Daily LeetCode) when their next scheduled day arrives.
+ */
+export function isScheduledForToday(task, today = getTodayIso()) {
+  if (!task.repeat || task.repeat === 'none') return true;
+  if (task.repeat === 'daily') return true;
+  if (task.repeat === 'weekdays') return isWeekday();
+  if (task.repeat === 'weekly') {
+    if (!task.last_completed_date) return true;
+    return daysBetweenIso(task.last_completed_date, today) >= 7;
+  }
+  return true;
 }
 
 function seedTasksIfFirstRun() {
@@ -27,6 +82,22 @@ function seedTasksIfFirstRun() {
     const starterTasks = [
       {
         id: createId(),
+        title: 'Practice LeetCode (1 problem)',
+        description: 'Daily coding routine — resets automatically every day and notifies at 7:00 PM.',
+        status: 'todo',
+        priority: 'high',
+        category: 'Coding',
+        visibility: 'private',
+        due_date: getTodayIso(),
+        repeat: 'daily',
+        reminder_time: '19:00',
+        last_completed_date: null,
+        last_notified_date: null,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: createId(),
         title: 'Plan today’s top 3 priorities',
         description: 'Pick the most important tasks for today and move them to In Progress.',
         status: 'in_progress',
@@ -34,6 +105,10 @@ function seedTasksIfFirstRun() {
         category: 'Planning',
         visibility: 'private',
         due_date: addDays(0),
+        repeat: 'none',
+        reminder_time: null,
+        last_completed_date: null,
+        last_notified_date: null,
         created_at: now,
         updated_at: now,
       },
@@ -46,6 +121,10 @@ function seedTasksIfFirstRun() {
         category: 'Mobile',
         visibility: 'private',
         due_date: addDays(1),
+        repeat: 'none',
+        reminder_time: null,
+        last_completed_date: null,
+        last_notified_date: null,
         created_at: now,
         updated_at: now,
       },
@@ -58,18 +137,10 @@ function seedTasksIfFirstRun() {
         category: 'Team',
         visibility: 'team',
         due_date: addDays(3),
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: createId(),
-        title: 'Explore Board & List views',
-        description: 'Switch between Kanban columns, mobile status tabs, and the table view.',
-        status: 'done',
-        priority: 'low',
-        category: 'UI/UX',
-        visibility: 'private',
-        due_date: addDays(-1),
+        repeat: 'weekly',
+        reminder_time: null,
+        last_completed_date: null,
+        last_notified_date: null,
         created_at: now,
         updated_at: now,
       },
@@ -87,7 +158,35 @@ export function loadAllTasks() {
   try {
     const raw = localStorage.getItem(TASKS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+
+    const today = getTodayIso();
+    let changed = false;
+
+    const tasks = parsed.map((rawTask) => {
+      const task = normalizeTask(rawTask);
+      if (
+        task.repeat !== 'none' &&
+        task.status === 'done' &&
+        task.last_completed_date &&
+        task.last_completed_date < today &&
+        isScheduledForToday(task, today)
+      ) {
+        changed = true;
+        return {
+          ...task,
+          status: 'todo',
+          due_date: today,
+          updated_at: new Date().toISOString(),
+        };
+      }
+      return task;
+    });
+
+    if (changed) {
+      saveAllTasks(tasks);
+    }
+    return tasks;
   } catch {
     return [];
   }
@@ -118,18 +217,16 @@ export const taskStore = {
 
   create(payload) {
     const now = new Date().toISOString();
-    const task = {
+    const today = getTodayIso();
+    const status = ['todo', 'in_progress', 'done'].includes(payload.status) ? payload.status : 'todo';
+    const task = normalizeTask({
+      ...payload,
       id: createId(),
-      title: String(payload.title || '').trim(),
-      description: String(payload.description || '').trim(),
-      status: ['todo', 'in_progress', 'done'].includes(payload.status) ? payload.status : 'todo',
-      priority: ['low', 'medium', 'high', 'urgent'].includes(payload.priority) ? payload.priority : 'medium',
-      category: String(payload.category || 'General').trim() || 'General',
-      visibility: payload.visibility === 'team' ? 'team' : 'private',
-      due_date: payload.due_date || null,
+      status,
+      last_completed_date: status === 'done' ? today : null,
       created_at: now,
       updated_at: now,
-    };
+    });
 
     const tasks = loadAllTasks();
     tasks.unshift(task);
@@ -142,14 +239,35 @@ export const taskStore = {
     const idx = tasks.findIndex((t) => t.id === id);
     if (idx === -1) return null;
 
-    const updated = {
-      ...tasks[idx],
+    const current = tasks[idx];
+    const nextStatus = patch.status ?? current.status;
+    const today = getTodayIso();
+
+    let lastCompleted = patch.last_completed_date !== undefined ? patch.last_completed_date : current.last_completed_date;
+    if (patch.status === 'done' && current.status !== 'done') {
+      lastCompleted = today;
+    } else if (patch.status && patch.status !== 'done' && current.status === 'done') {
+      lastCompleted = null;
+    }
+
+    const updated = normalizeTask({
+      ...current,
       ...patch,
+      status: nextStatus,
+      last_completed_date: lastCompleted,
       updated_at: new Date().toISOString(),
-    };
+    });
     tasks[idx] = updated;
     saveAllTasks(tasks);
     return updated;
+  },
+
+  markNotifiedToday(id, today = getTodayIso()) {
+    const tasks = loadAllTasks();
+    const idx = tasks.findIndex((t) => t.id === id);
+    if (idx === -1) return;
+    tasks[idx] = { ...tasks[idx], last_notified_date: today };
+    saveAllTasks(tasks);
   },
 
   remove(id) {
@@ -180,18 +298,7 @@ export const taskStore = {
 
     const validTasks = incoming
       .filter((t) => t && typeof t.title === 'string' && t.title.trim())
-      .map((t) => ({
-        id: typeof t.id === 'string' && t.id ? t.id : createId(),
-        title: t.title.trim().slice(0, 140),
-        description: typeof t.description === 'string' ? t.description.slice(0, 2000) : '',
-        status: ['todo', 'in_progress', 'done'].includes(t.status) ? t.status : 'todo',
-        priority: ['low', 'medium', 'high', 'urgent'].includes(t.priority) ? t.priority : 'medium',
-        category: typeof t.category === 'string' && t.category.trim() ? t.category.trim().slice(0, 40) : 'General',
-        visibility: t.visibility === 'team' ? 'team' : 'private',
-        due_date: typeof t.due_date === 'string' && t.due_date ? t.due_date : null,
-        created_at: t.created_at || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }));
+      .map((t) => normalizeTask(t));
 
     saveAllTasks(validTasks);
     return validTasks.length;

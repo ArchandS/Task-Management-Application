@@ -45,35 +45,86 @@ export function parseVoiceTask(rawTranscript) {
     due_date: null,
     visibility: 'private',
     status: 'todo',
+    repeat: 'none',
+    reminder_time: null,
     detected: [],
   };
 
   if (!text) return result;
 
-  // Detect priority
-  if (/\b(urgent|asap|critical|immediately)\b/i.test(text)) {
-    result.priority = 'urgent';
-    result.detected.push('Priority: Urgent');
-    text = text.replace(/\b(urgent|asap|critical|immediately)(\s+priority)?\b/gi, '');
-  } else if (/\b(high\s+priority|important|high)\b/i.test(text)) {
-    result.priority = 'high';
-    result.detected.push('Priority: High');
-    text = text.replace(/\b(high\s+priority|priority\s+high|important)\b/gi, '');
-  } else if (/\b(low\s+priority|whenever|someday)\b/i.test(text)) {
-    result.priority = 'low';
-    result.detected.push('Priority: Low');
-    text = text.replace(/\b(low\s+priority|priority\s+low)\b/gi, '');
+  // Detect repeat (English & Tamil)
+  if (/\b(daily|every\s*day|everyday|regularly|regular)\b/i.test(text) || /தினமும்|நாள்தோறும்/.test(text)) {
+    result.repeat = 'daily';
+    result.detected.push('Repeat: Daily');
+    text = text
+      .replace(/\b(daily|every\s*day|everyday|regularly|regular)\b/gi, '')
+      .replace(/தினமும்|நாள்தோறும்/g, '');
+  } else if (/\b(weekdays|every\s*weekday|mon\s*to\s*fri)\b/i.test(text) || /வார\s*நாட்கள்/.test(text)) {
+    result.repeat = 'weekdays';
+    result.detected.push('Repeat: Weekdays');
+    text = text
+      .replace(/\b(weekdays|every\s*weekday|mon\s*to\s*fri)\b/gi, '')
+      .replace(/வார\s*நாட்கள்/g, '');
+  } else if (/\b(weekly|every\s*week)\b/i.test(text) || /வாரம்\s*தோறும்/.test(text)) {
+    result.repeat = 'weekly';
+    result.detected.push('Repeat: Weekly');
+    text = text
+      .replace(/\b(weekly|every\s*week)\b/gi, '')
+      .replace(/வாரம்\s*தோறும்/g, '');
   }
 
-  // Detect scope
-  if (/\b(team\s+task|for\s+team|for\s+the\s+team|team\s+shared|shared)\b/i.test(text)) {
+  // Detect reminder time (e.g. "at 7 pm", "at 7:30 am", "at 19:00")
+  const timeMatch = text.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)\b/i)
+    || text.match(/\bat\s+(\d{1,2}):(\d{2})\b/i);
+  if (timeMatch) {
+    let hour = Number(timeMatch[1]);
+    const minute = Number(timeMatch[2] || '0');
+    const meridiem = (timeMatch[3] || '').toLowerCase().replace(/\./g, '');
+    if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+      if (meridiem === 'pm' && hour < 12) hour += 12;
+      if (meridiem === 'am' && hour === 12) hour = 0;
+      const hh = String(hour).padStart(2, '0');
+      const mm = String(minute).padStart(2, '0');
+      result.reminder_time = `${hh}:${mm}`;
+      result.detected.push(`Time: ${hh}:${mm}`);
+      text = text.replace(timeMatch[0], '');
+    }
+  }
+
+  // Detect priority (English & Tamil)
+  if (/\b(urgent|asap|critical|immediately)\b/i.test(text) || /அவசரம்|உடனடி/.test(text)) {
+    result.priority = 'urgent';
+    result.detected.push('Priority: Urgent');
+    text = text
+      .replace(/\b(urgent|asap|critical|immediately)(\s+priority)?\b/gi, '')
+      .replace(/அவசரம்|உடனடி/g, '');
+  } else if (/\b(high\s+priority|important|high)\b/i.test(text) || /முக்கியம்|உயர்/.test(text)) {
+    result.priority = 'high';
+    result.detected.push('Priority: High');
+    text = text
+      .replace(/\b(high\s+priority|priority\s+high|important)\b/gi, '')
+      .replace(/முக்கியம்|உயர்/g, '');
+  } else if (/\b(low\s+priority|whenever|someday)\b/i.test(text) || /குறைவு/.test(text)) {
+    result.priority = 'low';
+    result.detected.push('Priority: Low');
+    text = text
+      .replace(/\b(low\s+priority|priority\s+low)\b/gi, '')
+      .replace(/குறைவு/g, '');
+  }
+
+  // Detect scope (English & Tamil)
+  if (/\b(team\s+task|for\s+team|for\s+the\s+team|team\s+shared|shared)\b/i.test(text) || /குழு/.test(text)) {
     result.visibility = 'team';
     result.detected.push('Scope: Team');
-    text = text.replace(/\b(team\s+task|for\s+the\s+team|for\s+team|team\s+shared|shared)\b/gi, '');
-  } else if (/\b(personal\s+task|private\s+task|personal|private)\b/i.test(text)) {
+    text = text
+      .replace(/\b(team\s+task|for\s+the\s+team|for\s+team|team\s+shared|shared)\b/gi, '')
+      .replace(/குழு/g, '');
+  } else if (/\b(personal\s+task|private\s+task|personal|private)\b/i.test(text) || /தனிப்பட்ட/.test(text)) {
     result.visibility = 'private';
     result.detected.push('Scope: Personal');
-    text = text.replace(/\b(personal\s+task|private\s+task)\b/gi, '');
+    text = text
+      .replace(/\b(personal\s+task|private\s+task)\b/gi, '')
+      .replace(/தனிப்பட்ட/g, '');
   }
 
   // Detect status
@@ -87,18 +138,22 @@ export function parseVoiceTask(rawTranscript) {
     text = text.replace(/\b(mark\s+done|already\s+done|completed)\b/gi, '');
   }
 
-  // Detect relative due date
+  // Detect relative due date (English & Tamil)
   const now = new Date();
-  if (/\b(today|tonight)\b/i.test(text)) {
+  if (/\b(today|tonight)\b/i.test(text) || /இன்று/.test(text)) {
     result.due_date = toIsoDate(now);
     result.detected.push('Due: Today');
-    text = text.replace(/\b(by\s+|for\s+|on\s+)?(today|tonight)\b/gi, '');
-  } else if (/\btomorrow\b/i.test(text)) {
+    text = text
+      .replace(/\b(by\s+|for\s+|on\s+)?(today|tonight)\b/gi, '')
+      .replace(/இன்று/g, '');
+  } else if (/\btomorrow\b/i.test(text) || /நாளை/.test(text)) {
     const tmr = new Date(now);
     tmr.setDate(now.getDate() + 1);
     result.due_date = toIsoDate(tmr);
     result.detected.push('Due: Tomorrow');
-    text = text.replace(/\b(by\s+|for\s+|on\s+)?tomorrow\b/gi, '');
+    text = text
+      .replace(/\b(by\s+|for\s+|on\s+)?tomorrow\b/gi, '')
+      .replace(/நாளை/g, '');
   } else if (/\bnext\s+week\b/i.test(text)) {
     const nw = new Date(now);
     nw.setDate(now.getDate() + 7);

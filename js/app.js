@@ -1,25 +1,42 @@
+import { applyTranslations, getLang, setLang, t } from './i18n.js';
+import {
+  formatTime12h,
+  getNotificationState,
+  requestNotificationPermission,
+  startReminderScheduler,
+} from './reminders.js';
 import { taskStore } from './storage.js';
 import { initThemeControls } from './theme.js';
 import { initAccessibilityEnhancements } from './validation.js';
 import { createVoiceController, isVoiceSupported, parseVoiceTask } from './voice.js';
 
-const STATUS_LABELS = {
-  todo: 'To Do',
-  in_progress: 'In Progress',
-  done: 'Done',
-};
+function getStatusLabel(status) {
+  if (status === 'todo') return t('statusTodo');
+  if (status === 'in_progress') return t('statusInProgress');
+  if (status === 'done') return t('statusDone');
+  return status;
+}
 
-const PRIORITY_LABELS = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  urgent: 'Urgent',
-};
+function getPriorityLabel(priority) {
+  if (priority === 'low') return t('prioLow');
+  if (priority === 'medium') return t('prioMedium');
+  if (priority === 'high') return t('prioHigh');
+  if (priority === 'urgent') return t('prioUrgent');
+  return priority;
+}
+
+function getRepeatLabel(repeat) {
+  if (repeat === 'daily') return t('repeatDaily');
+  if (repeat === 'weekdays') return t('repeatWeekdays');
+  if (repeat === 'weekly') return t('repeatWeekly');
+  return '';
+}
 
 const state = {
   tasks: [],
   viewMode: 'board',
   mobileTab: 'all',
+  speechLang: getLang() === 'ta' ? 'ta-IN' : 'en-IN',
   filters: {
     q: '',
     visibility: 'all',
@@ -34,9 +51,13 @@ const state = {
 
 const el = {
   installBtn: document.getElementById('install-app-btn'),
+  alertsBtn: document.getElementById('alerts-btn'),
+  alertsBtnText: document.getElementById('alerts-btn-text'),
   exportBtn: document.getElementById('export-btn'),
   importBtn: document.getElementById('import-btn'),
   importInput: document.getElementById('import-file-input'),
+  langButtons: [...document.querySelectorAll('[data-lang-choice]')],
+  speechLangButtons: [...document.querySelectorAll('[data-speech-lang]')],
 
   viewBoardBtn: document.getElementById('view-board-btn'),
   viewListBtn: document.getElementById('view-list-btn'),
@@ -102,6 +123,8 @@ const el = {
   taskPriority: document.getElementById('task-priority'),
   taskCategory: document.getElementById('task-category'),
   taskDueDate: document.getElementById('task-due-date'),
+  taskRepeat: document.getElementById('task-repeat'),
+  taskReminderTime: document.getElementById('task-reminder-time'),
   taskCancelBtn: document.getElementById('task-cancel-btn'),
   taskSaveBtn: document.getElementById('task-save-btn'),
 
@@ -223,7 +246,7 @@ function isOverdue(task) {
 }
 
 function formatDueDate(dueDate) {
-  if (!dueDate) return 'No due date';
+  if (!dueDate) return t('noDueDate');
   const [y, m, d] = dueDate.split('-').map(Number);
   if (!y || !m || !d) return dueDate;
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -279,18 +302,24 @@ function createTaskCard(task) {
 
   const priorityClass =
     task.priority === 'urgent' ? 'badge-urgent' : task.priority === 'high' ? 'badge-high' : '';
-  top.append(makeBadge(PRIORITY_LABELS[task.priority] || task.priority, priorityClass));
+  top.append(makeBadge(getPriorityLabel(task.priority), priorityClass));
   top.append(
     makeBadge(
-      task.visibility === 'team' ? 'Team' : 'Personal',
+      task.visibility === 'team' ? t('optTeam') : t('optPersonal'),
       task.visibility === 'team' ? 'badge-team' : '',
     ),
   );
   if (task.category) {
     top.append(makeBadge(task.category));
   }
+  if (task.repeat && task.repeat !== 'none') {
+    top.append(makeBadge(`🔁 ${getRepeatLabel(task.repeat)}`, 'badge-repeat'));
+  }
+  if (task.reminder_time) {
+    top.append(makeBadge(`⏰ ${formatTime12h(task.reminder_time)}`, 'badge-time'));
+  }
   if (isOverdue(task)) {
-    top.append(makeBadge('Overdue', 'badge-overdue'));
+    top.append(makeBadge(t('overdue'), 'badge-overdue'));
   }
 
   const title = document.createElement('h3');
@@ -299,12 +328,12 @@ function createTaskCard(task) {
 
   const desc = document.createElement('p');
   desc.className = 'task-desc';
-  desc.textContent = task.description || 'No description provided.';
+  desc.textContent = task.description || t('noDesc');
 
   const meta = document.createElement('div');
   meta.className = 'task-meta';
   const dueSpan = document.createElement('span');
-  dueSpan.textContent = `Due: ${formatDueDate(task.due_date)}`;
+  dueSpan.textContent = `${t('duePrefix')}: ${formatDueDate(task.due_date)}`;
   meta.append(dueSpan);
 
   const actions = document.createElement('div');
@@ -317,7 +346,7 @@ function createTaskCard(task) {
     const moveBtn = document.createElement('button');
     moveBtn.type = 'button';
     moveBtn.className = 'btn btn-secondary btn-sm';
-    moveBtn.textContent = `→ ${STATUS_LABELS[targetStatus]}`;
+    moveBtn.textContent = `→ ${getStatusLabel(targetStatus)}`;
     moveBtn.addEventListener('click', () => handleStatusMove(task, targetStatus));
     moveGroup.append(moveBtn);
   }
@@ -328,13 +357,13 @@ function createTaskCard(task) {
   const editBtn = document.createElement('button');
   editBtn.type = 'button';
   editBtn.className = 'btn btn-ghost btn-sm';
-  editBtn.textContent = 'Edit';
+  editBtn.textContent = t('editBtn');
   editBtn.addEventListener('click', () => openEditTaskDialog(task));
 
   const delBtn = document.createElement('button');
   delBtn.type = 'button';
   delBtn.className = 'btn btn-danger btn-sm';
-  delBtn.textContent = 'Delete';
+  delBtn.textContent = t('deleteShortBtn');
   delBtn.addEventListener('click', () => openDeleteDialog(task));
 
   crudGroup.append(editBtn, delBtn);
@@ -360,7 +389,7 @@ function renderBoard(tasks) {
     if (items.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'empty-state';
-      empty.textContent = `No ${STATUS_LABELS[status].toLowerCase()} tasks match your filters.`;
+      empty.textContent = t('emptyColumn');
       listEl.append(empty);
     } else {
       for (const task of items) {
@@ -384,7 +413,7 @@ function renderTable(tasks) {
     const td = document.createElement('td');
     td.colSpan = 7;
     td.className = 'empty-state';
-    td.textContent = 'No tasks found. Tap + New task to create one.';
+    td.textContent = t('emptyTable');
     tr.append(td);
     el.tableBody.append(tr);
     return;
@@ -397,14 +426,20 @@ function renderTable(tasks) {
     const strong = document.createElement('strong');
     strong.textContent = task.title;
     titleTd.append(strong);
+    if (task.repeat && task.repeat !== 'none') {
+      titleTd.append(' ', makeBadge(`🔁 ${getRepeatLabel(task.repeat)}`, 'badge-repeat'));
+    }
+    if (task.reminder_time) {
+      titleTd.append(' ', makeBadge(`⏰ ${formatTime12h(task.reminder_time)}`, 'badge-time'));
+    }
 
     const statusTd = document.createElement('td');
     const sel = document.createElement('select');
     sel.setAttribute('aria-label', `Status for ${task.title}`);
-    for (const [val, label] of Object.entries(STATUS_LABELS)) {
+    for (const val of ['todo', 'in_progress', 'done']) {
       const opt = document.createElement('option');
       opt.value = val;
-      opt.textContent = label;
+      opt.textContent = getStatusLabel(val);
       opt.selected = task.status === val;
       sel.append(opt);
     }
@@ -414,12 +449,12 @@ function renderTable(tasks) {
     const prioTd = document.createElement('td');
     const prioClass =
       task.priority === 'urgent' ? 'badge-urgent' : task.priority === 'high' ? 'badge-high' : '';
-    prioTd.append(makeBadge(PRIORITY_LABELS[task.priority] || task.priority, prioClass));
+    prioTd.append(makeBadge(getPriorityLabel(task.priority), prioClass));
 
     const visTd = document.createElement('td');
     visTd.append(
       makeBadge(
-        task.visibility === 'team' ? 'Team' : 'Personal',
+        task.visibility === 'team' ? t('optTeam') : t('optPersonal'),
         task.visibility === 'team' ? 'badge-team' : '',
       ),
     );
@@ -430,7 +465,7 @@ function renderTable(tasks) {
     const dueTd = document.createElement('td');
     dueTd.textContent = formatDueDate(task.due_date);
     if (isOverdue(task)) {
-      dueTd.append(' ', makeBadge('Overdue', 'badge-overdue'));
+      dueTd.append(' ', makeBadge(t('overdue'), 'badge-overdue'));
     }
 
     const actTd = document.createElement('td');
@@ -440,13 +475,13 @@ function renderTable(tasks) {
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'btn btn-ghost btn-sm';
-    editBtn.textContent = 'Edit';
+    editBtn.textContent = t('editBtn');
     editBtn.addEventListener('click', () => openEditTaskDialog(task));
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn btn-danger btn-sm';
-    delBtn.textContent = 'Delete';
+    delBtn.textContent = t('deleteShortBtn');
     delBtn.addEventListener('click', () => openDeleteDialog(task));
 
     actWrap.append(editBtn, delBtn);
@@ -486,7 +521,7 @@ function handleStatusMove(task, nextStatus) {
   const updated = taskStore.update(task.id, { status: nextStatus });
   if (updated) {
     refreshTasks();
-    showToast(`Moved "${updated.title}" to ${STATUS_LABELS[nextStatus]}.`, 'success');
+    showToast(`Moved "${updated.title}" to ${getStatusLabel(nextStatus)}.`, 'success');
   }
 }
 
@@ -573,12 +608,14 @@ function openCreateTaskDialog() {
   state.editingTaskId = null;
   a11y.resetFormValidation(el.taskForm);
   el.taskFormError.hidden = true;
-  el.taskDialogTitle.textContent = 'New task';
-  el.taskSaveBtn.textContent = 'Create task';
+  el.taskDialogTitle.textContent = t('dialogNewTask');
+  el.taskSaveBtn.textContent = t('createTaskBtn');
   el.taskStatus.value = state.mobileTab !== 'all' ? state.mobileTab : 'todo';
   el.taskPriority.value = 'medium';
   el.taskCategory.value = 'General';
   el.taskDueDate.value = '';
+  if (el.taskRepeat) el.taskRepeat.value = 'none';
+  if (el.taskReminderTime) el.taskReminderTime.value = '';
   el.taskForm.querySelector('input[name="visibility"][value="private"]').checked = true;
   el.taskDialog.showModal();
 }
@@ -587,14 +624,16 @@ function openEditTaskDialog(task) {
   state.editingTaskId = task.id;
   a11y.resetFormValidation(el.taskForm);
   el.taskFormError.hidden = true;
-  el.taskDialogTitle.textContent = 'Edit task';
-  el.taskSaveBtn.textContent = 'Save changes';
+  el.taskDialogTitle.textContent = t('dialogEditTask');
+  el.taskSaveBtn.textContent = t('saveChangesBtn');
   el.taskTitle.value = task.title;
   el.taskDescription.value = task.description || '';
   el.taskStatus.value = task.status;
   el.taskPriority.value = task.priority;
   el.taskCategory.value = task.category || 'General';
   el.taskDueDate.value = task.due_date || '';
+  if (el.taskRepeat) el.taskRepeat.value = task.repeat || 'none';
+  if (el.taskReminderTime) el.taskReminderTime.value = task.reminder_time || '';
   const visRadio = el.taskForm.querySelector(`input[name="visibility"][value="${task.visibility}"]`);
   if (visRadio) visRadio.checked = true;
   el.taskDialog.showModal();
@@ -605,11 +644,12 @@ el.fabNewTaskBtn?.addEventListener('click', openCreateTaskDialog);
 el.taskDialogClose.addEventListener('click', () => el.taskDialog.close('cancel'));
 el.taskCancelBtn.addEventListener('click', () => el.taskDialog.close('cancel'));
 
-el.taskForm.addEventListener('submit', (e) => {
+el.taskForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   el.taskFormError.hidden = true;
   if (!a11y.triggerInvalidSubmit(el.taskForm)) return;
 
+  const reminderTime = el.taskReminderTime?.value || null;
   const payload = {
     title: el.taskTitle.value.trim(),
     description: el.taskDescription.value.trim(),
@@ -617,8 +657,15 @@ el.taskForm.addEventListener('submit', (e) => {
     priority: el.taskPriority.value,
     category: el.taskCategory.value.trim() || 'General',
     due_date: el.taskDueDate.value || null,
+    repeat: el.taskRepeat?.value || 'none',
+    reminder_time: reminderTime,
     visibility: el.taskForm.querySelector('input[name="visibility"]:checked')?.value || 'private',
   };
+
+  if (reminderTime && getNotificationState() === 'default') {
+    await requestNotificationPermission();
+    updateAlertsButton();
+  }
 
   if (state.editingTaskId) {
     const updated = taskStore.update(state.editingTaskId, payload);
@@ -711,7 +758,7 @@ function renderVoiceChips(rawText) {
 const voiceModalController = createVoiceController({
   onStart: () => {
     if (el.voiceOrb) el.voiceOrb.dataset.listening = 'true';
-    if (el.voiceStatusText) el.voiceStatusText.textContent = 'Listening… tap mic to stop';
+    if (el.voiceStatusText) el.voiceStatusText.textContent = t('voiceListening');
   },
   onTranscript: (text) => {
     if (el.voiceTranscriptInput) {
@@ -723,8 +770,8 @@ const voiceModalController = createVoiceController({
     if (el.voiceOrb) el.voiceOrb.dataset.listening = 'false';
     if (el.voiceStatusText) {
       el.voiceStatusText.textContent = el.voiceTranscriptInput?.value.trim()
-        ? 'Review your task or tap mic to speak again'
-        : 'Tap the mic and speak your task';
+        ? t('voiceReviewHint')
+        : t('voiceTapHint');
     }
   },
   onError: (msg) => {
@@ -733,14 +780,31 @@ const voiceModalController = createVoiceController({
   },
 });
 
+function syncSpeechLangButtons() {
+  for (const btn of el.speechLangButtons) {
+    btn.setAttribute('aria-pressed', btn.dataset.speechLang === state.speechLang ? 'true' : 'false');
+  }
+}
+
+for (const btn of el.speechLangButtons) {
+  btn.addEventListener('click', () => {
+    state.speechLang = btn.dataset.speechLang || 'en-IN';
+    syncSpeechLangButtons();
+    if (voiceModalController.isListening()) {
+      voiceModalController.start({ lang: state.speechLang });
+    }
+  });
+}
+
 function openVoiceDialog() {
   if (!el.voiceDialog) return;
   if (el.voiceTranscriptInput) el.voiceTranscriptInput.value = '';
   renderVoiceChips('');
+  syncSpeechLangButtons();
   el.voiceDialog.showModal();
 
   if (isVoiceSupported()) {
-    voiceModalController.start();
+    voiceModalController.start({ lang: state.speechLang });
   } else if (el.voiceStatusText) {
     el.voiceStatusText.textContent =
       'Voice recognition is not supported in this browser—you can type your task below.';
@@ -763,7 +827,7 @@ el.voiceOrb?.addEventListener('click', () => {
   if (voiceModalController.isListening()) {
     voiceModalController.stop();
   } else {
-    voiceModalController.start();
+    voiceModalController.start({ lang: state.speechLang });
   }
 });
 
@@ -771,7 +835,7 @@ el.voiceTranscriptInput?.addEventListener('input', () => {
   renderVoiceChips(el.voiceTranscriptInput.value);
 });
 
-el.voiceSaveBtn?.addEventListener('click', () => {
+el.voiceSaveBtn?.addEventListener('click', async () => {
   const raw = el.voiceTranscriptInput?.value.trim() || '';
   if (!raw) {
     showToast('Speak or type a task first.', 'error');
@@ -787,8 +851,15 @@ el.voiceSaveBtn?.addEventListener('click', () => {
     priority: parsed.priority,
     category: 'General',
     due_date: parsed.due_date,
+    repeat: parsed.repeat,
+    reminder_time: parsed.reminder_time,
     visibility: parsed.visibility,
   });
+
+  if (parsed.reminder_time && getNotificationState() === 'default') {
+    await requestNotificationPermission();
+    updateAlertsButton();
+  }
 
   el.voiceDialog?.close('saved');
   refreshTasks();
@@ -805,6 +876,8 @@ el.voiceEditBtn?.addEventListener('click', () => {
     el.taskStatus.value = parsed.status || (state.mobileTab !== 'all' ? state.mobileTab : 'todo');
     el.taskPriority.value = parsed.priority;
     el.taskDueDate.value = parsed.due_date || '';
+    if (el.taskRepeat) el.taskRepeat.value = parsed.repeat || 'none';
+    if (el.taskReminderTime) el.taskReminderTime.value = parsed.reminder_time || '';
     const visRadio = el.taskForm.querySelector(`input[name="visibility"][value="${parsed.visibility}"]`);
     if (visRadio) visRadio.checked = true;
   }
@@ -849,13 +922,60 @@ function toggleFieldDictation(target) {
     return;
   }
   activeDictationTarget = target;
-  fieldDictationController.start();
+  fieldDictationController.start({ lang: state.speechLang });
 }
 
 el.dictateTitleBtn?.addEventListener('click', () => toggleFieldDictation('title'));
 el.dictateDescBtn?.addEventListener('click', () => toggleFieldDictation('description'));
 el.taskDialog?.addEventListener('close', () => {
   fieldDictationController.stop();
+});
+
+// Notification Alerts button & scheduler
+function updateAlertsButton() {
+  if (!el.alertsBtn || !el.alertsBtnText) return;
+  const perm = getNotificationState();
+  el.alertsBtn.dataset.state = perm;
+  if (perm === 'granted') {
+    el.alertsBtnText.textContent = t('alertsOn');
+  } else if (perm === 'denied') {
+    el.alertsBtnText.textContent = t('alertsBlocked');
+  } else {
+    el.alertsBtnText.textContent = t('alertsEnable');
+  }
+}
+
+el.alertsBtn?.addEventListener('click', async () => {
+  const perm = await requestNotificationPermission();
+  updateAlertsButton();
+  if (perm === 'granted') {
+    showToast('Task reminder notifications enabled!', 'success');
+  } else if (perm === 'denied') {
+    showToast('Notifications blocked in browser settings.', 'error');
+  } else if (perm === 'unsupported') {
+    showToast('System notifications not supported here—in-app alerts will still show.', 'info');
+  }
+});
+
+// Language Switcher (English / Tamil)
+for (const btn of el.langButtons) {
+  btn.addEventListener('click', () => {
+    const nextLang = setLang(btn.dataset.langChoice || 'en');
+    state.speechLang = nextLang === 'ta' ? 'ta-IN' : 'en-IN';
+    applyTranslations();
+    updateAlertsButton();
+    renderWorkspace();
+  });
+}
+
+// Start recurring/scheduled time reminder scheduler
+startReminderScheduler({
+  onInAppAlert: (task, timeLabel) => {
+    showToast(`⏰ ${task.title} (${timeLabel})`, 'info', 8000);
+  },
+  onTasksChanged: () => {
+    refreshTasks();
+  },
 });
 
 // Sync if changed in another tab on the same browser
@@ -865,4 +985,6 @@ window.addEventListener('storage', (event) => {
   }
 });
 
+applyTranslations();
+updateAlertsButton();
 refreshTasks();

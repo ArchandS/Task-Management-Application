@@ -28,22 +28,28 @@
         </svg>
         <div>
           <span class="brand-name">TaskFlow</span>
-          <span class="brand-tag">Mobile Workspace</span>
+          <span class="brand-tag" data-i18n="brandTag">Mobile Workspace</span>
         </div>
       </div>
 
       <div class="header-controls">
         <div class="data-actions">
-          <button type="button" id="install-app-btn" class="btn btn-primary btn-sm" hidden>Install App</button>
-          <button type="button" id="export-btn" class="btn btn-ghost btn-sm" title="Export tasks as JSON">Export</button>
-          <button type="button" id="import-btn" class="btn btn-ghost btn-sm" title="Import tasks from JSON">Import</button>
+          <button type="button" id="install-app-btn" class="btn btn-primary btn-sm" data-i18n="installApp" hidden>Install App</button>
+          <button type="button" id="alerts-btn" class="btn btn-ghost btn-sm" title="Enable scheduled task notifications">🔔 <span id="alerts-btn-text" data-i18n="alertsEnable">Alerts</span></button>
+          <button type="button" id="export-btn" class="btn btn-ghost btn-sm" title="Export tasks as JSON" data-i18n="exportBtn">Export</button>
+          <button type="button" id="import-btn" class="btn btn-ghost btn-sm" title="Import tasks from JSON" data-i18n="importBtn">Import</button>
           <input type="file" id="import-file-input" accept="application/json,.json" hidden>
         </div>
 
+        <div class="lang-group" role="group" aria-label="Language">
+          <button type="button" class="theme-btn" data-lang-choice="en" aria-pressed="true">EN</button>
+          <button type="button" class="theme-btn" data-lang-choice="ta" aria-pressed="false">தமிழ்</button>
+        </div>
+
         <div class="theme-group" role="group" aria-label="Color theme">
-          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true">System</button>
-          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">Light</button>
-          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
+          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true" data-i18n="themeSystem">System</button>
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false" data-i18n="themeLight">Light</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false" data-i18n="themeDark">Dark</button>
         </div>
       </div>
     </div>
@@ -53,43 +59,43 @@
     <section id="app-view" class="workspace" aria-labelledby="workspace-heading">
       <div class="workspace-top">
         <div>
-          <h1 id="workspace-heading">Task Workspace</h1>
-          <p class="subtitle">Offline-ready mobile task board saved on this device.</p>
+          <h1 id="workspace-heading" data-i18n="workspaceTitle">Task Workspace</h1>
+          <p class="subtitle" data-i18n="workspaceSubtitle">Offline-ready mobile task board with voice &amp; daily reminders.</p>
         </div>
         <div class="workspace-actions">
           <div class="view-toggle" role="group" aria-label="Layout view">
-            <button type="button" id="view-board-btn" class="view-btn" aria-pressed="true">Board</button>
-            <button type="button" id="view-list-btn" class="view-btn" aria-pressed="false">List</button>
+            <button type="button" id="view-board-btn" class="view-btn" aria-pressed="true" data-i18n="viewBoard">Board</button>
+            <button type="button" id="view-list-btn" class="view-btn" aria-pressed="false" data-i18n="viewList">List</button>
           </div>
           <button type="button" id="voice-task-btn" class="btn btn-voice" aria-label="Add task by voice">
             <span class="mic-icon" aria-hidden="true">🎙️</span>
-            <span>Voice add</span>
+            <span data-i18n="voiceAdd">Voice add</span>
           </button>
-          <button type="button" id="new-task-btn" class="btn btn-primary">+ New task</button>
+          <button type="button" id="new-task-btn" class="btn btn-primary" data-i18n="newTask">+ New task</button>
         </div>
       </div>
 
       <!-- Summary Stats -->
       <section class="stats-grid" aria-label="Task summary">
         <div class="stat-card">
-          <span class="stat-label">Total</span>
+          <span class="stat-label" data-i18n="statTotal">Total</span>
           <strong id="stat-total" class="stat-value">0</strong>
         </div>
         <div class="stat-card">
-          <span class="stat-label">To Do</span>
+          <span class="stat-label" data-i18n="statTodo">To Do</span>
           <strong id="stat-todo" class="stat-value">0</strong>
         </div>
         <div class="stat-card">
-          <span class="stat-label">In Progress</span>
+          <span class="stat-label" data-i18n="statProgress">In Progress</span>
           <strong id="stat-progress" class="stat-value">0</strong>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Done</span>
+          <span class="stat-label" data-i18n="statDone">Done</span>
           <strong id="stat-done" class="stat-value">0</strong>
         </div>
         <div class="stat-card stat-progress-card">
           <div class="stat-progress-head">
-            <span class="stat-label">Completion</span>
+            <span class="stat-label" data-i18n="statCompletion">Completion</span>
             <strong id="stat-pct" class="stat-pct">0%</strong>
           </div>
           <progress id="completion-progress" max="100" value="0" aria-label="Task completion percentage"></progress>
@@ -106,56 +112,57 @@
               id="search-input"
               name="q"
               placeholder="Search title, notes, or category…"
+              data-i18n-placeholder="searchPlaceholder"
               spellcheck="false"
               enterkeyhint="search"
             >
           </div>
           <div class="filter-selects">
             <div class="inline-field">
-              <label for="filter-visibility">Scope</label>
+              <label for="filter-visibility" data-i18n="labelScope">Scope</label>
               <select id="filter-visibility" name="visibility">
-                <option value="all">All tasks</option>
-                <option value="private">Personal</option>
-                <option value="team">Team</option>
+                <option value="all" data-i18n="optAllTasks">All tasks</option>
+                <option value="private" data-i18n="optPersonal">Personal</option>
+                <option value="team" data-i18n="optTeam">Team</option>
               </select>
             </div>
             <div class="inline-field">
-              <label for="filter-priority">Priority</label>
+              <label for="filter-priority" data-i18n="labelPriority">Priority</label>
               <select id="filter-priority" name="priority">
-                <option value="all">All priorities</option>
-                <option value="urgent">Urgent</option>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
+                <option value="all" data-i18n="optAllPriorities">All priorities</option>
+                <option value="urgent" data-i18n="prioUrgent">Urgent</option>
+                <option value="high" data-i18n="prioHigh">High</option>
+                <option value="medium" data-i18n="prioMedium">Medium</option>
+                <option value="low" data-i18n="prioLow">Low</option>
               </select>
             </div>
             <div class="inline-field">
-              <label for="filter-status">Status</label>
+              <label for="filter-status" data-i18n="labelStatus">Status</label>
               <select id="filter-status" name="status">
-                <option value="all">All statuses</option>
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option value="done">Done</option>
+                <option value="all" data-i18n="optAllStatuses">All statuses</option>
+                <option value="todo" data-i18n="statusTodo">To Do</option>
+                <option value="in_progress" data-i18n="statusInProgress">In Progress</option>
+                <option value="done" data-i18n="statusDone">Done</option>
               </select>
             </div>
-            <button type="button" id="clear-filters-btn" class="btn btn-ghost">Reset</button>
+            <button type="button" id="clear-filters-btn" class="btn btn-ghost" data-i18n="resetBtn">Reset</button>
           </div>
         </form>
       </search>
 
       <!-- Mobile Status Tabs -->
       <div class="mobile-status-tabs" role="group" aria-label="Filter board column on mobile">
-        <button type="button" class="mobile-tab-btn" data-mobile-tab="all" aria-pressed="true">All</button>
-        <button type="button" class="mobile-tab-btn" data-mobile-tab="todo" aria-pressed="false">To Do</button>
-        <button type="button" class="mobile-tab-btn" data-mobile-tab="in_progress" aria-pressed="false">In Progress</button>
-        <button type="button" class="mobile-tab-btn" data-mobile-tab="done" aria-pressed="false">Done</button>
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="all" aria-pressed="true" data-i18n="tabAll">All</button>
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="todo" aria-pressed="false" data-i18n="statusTodo">To Do</button>
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="in_progress" aria-pressed="false" data-i18n="statusInProgress">In Progress</button>
+        <button type="button" class="mobile-tab-btn" data-mobile-tab="done" aria-pressed="false" data-i18n="statusDone">Done</button>
       </div>
 
       <!-- Board View -->
       <div id="board-view" class="board-grid">
         <section class="board-col" data-status="todo" data-mobile-visible="true" aria-labelledby="col-todo-heading">
           <header class="col-header">
-            <h2 id="col-todo-heading">To Do</h2>
+            <h2 id="col-todo-heading" data-i18n="statusTodo">To Do</h2>
             <span id="count-todo" class="col-count">0</span>
           </header>
           <ul id="list-todo" class="task-list" data-drop-status="todo"></ul>
@@ -163,7 +170,7 @@
 
         <section class="board-col" data-status="in_progress" data-mobile-visible="true" aria-labelledby="col-progress-heading">
           <header class="col-header">
-            <h2 id="col-progress-heading">In Progress</h2>
+            <h2 id="col-progress-heading" data-i18n="statusInProgress">In Progress</h2>
             <span id="count-in_progress" class="col-count">0</span>
           </header>
           <ul id="list-in_progress" class="task-list" data-drop-status="in_progress"></ul>
@@ -171,7 +178,7 @@
 
         <section class="board-col" data-status="done" data-mobile-visible="true" aria-labelledby="col-done-heading">
           <header class="col-header">
-            <h2 id="col-done-heading">Done</h2>
+            <h2 id="col-done-heading" data-i18n="statusDone">Done</h2>
             <span id="count-done" class="col-count">0</span>
           </header>
           <ul id="list-done" class="task-list" data-drop-status="done"></ul>
@@ -203,43 +210,52 @@
     <button type="button" id="fab-voice-task" class="fab-btn fab-voice" aria-label="Add task using voice">
       <span aria-hidden="true">🎙️</span>
     </button>
-    <button type="button" id="fab-new-task" class="fab-btn fab-new-task" aria-label="Create new task">+ New</button>
+    <button type="button" id="fab-new-task" class="fab-btn fab-new-task" aria-label="Create new task" data-i18n="fabNew">+ New</button>
   </div>
 
   <!-- Voice Assistant Dialog -->
   <dialog id="voice-dialog" class="modal-dialog modal-sm voice-dialog" closedby="any" aria-labelledby="voice-dialog-title">
     <div class="dialog-header">
-      <h1 id="voice-dialog-title">Voice Task Assistant</h1>
+      <h1 id="voice-dialog-title" data-i18n="voiceDialogTitle">Voice Task Assistant</h1>
       <button type="button" id="voice-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
     </div>
 
     <div class="voice-body">
+      <div class="voice-lang-row">
+        <span class="voice-lang-label" data-i18n="speechLangLabel">Speech:</span>
+        <div class="theme-group" role="group" aria-label="Voice recognition language">
+          <button type="button" class="theme-btn" data-speech-lang="en-IN" aria-pressed="true">English</button>
+          <button type="button" class="theme-btn" data-speech-lang="ta-IN" aria-pressed="false">தமிழ்</button>
+        </div>
+      </div>
+
       <button type="button" id="voice-orb" class="voice-orb" data-listening="false" aria-label="Tap to start or stop listening">
         <span class="voice-orb-ring" aria-hidden="true"></span>
         <span class="voice-orb-core" aria-hidden="true">🎙️</span>
       </button>
 
-      <p id="voice-status-text" class="voice-status">Tap the mic and speak your task</p>
+      <p id="voice-status-text" class="voice-status" data-i18n="voiceTapHint">Tap the mic and speak your task</p>
 
       <div class="voice-transcript-box">
         <label for="voice-transcript-input" class="visually-hidden">Spoken or typed task text</label>
         <textarea
           id="voice-transcript-input"
           rows="3"
-          placeholder='Try: "Buy groceries tomorrow urgent" or "Review slides for team"'
+          placeholder='Try: "LeetCode daily at 7pm" or "Buy groceries tomorrow urgent"'
+          data-i18n-placeholder="voicePlaceholder"
         ></textarea>
       </div>
 
       <div id="voice-detected-chips" class="voice-chips" aria-live="polite"></div>
 
-      <p class="voice-hint">
-        Say words like <strong>urgent</strong>, <strong>high priority</strong>, <strong>today</strong>, <strong>tomorrow</strong>, or <strong>team</strong>—or type/edit above.
+      <p class="voice-hint" data-i18n="voiceTips">
+        Say words like urgent, high priority, today, tomorrow, daily, or team—or type/edit above.
       </p>
     </div>
 
     <div class="dialog-footer voice-footer">
-      <button type="button" id="voice-edit-btn" class="btn btn-secondary">Edit &amp; Type</button>
-      <button type="button" id="voice-save-btn" class="btn btn-primary">Save task</button>
+      <button type="button" id="voice-edit-btn" class="btn btn-secondary" data-i18n="voiceEditBtn">Edit &amp; Type</button>
+      <button type="button" id="voice-save-btn" class="btn btn-primary" data-i18n="voiceSaveBtn">Save task</button>
     </div>
   </dialog>
 
@@ -255,12 +271,12 @@
 
       <div class="field">
         <div class="field-head-row">
-          <label for="task-title">Title <span aria-hidden="true">*</span></label>
+          <label for="task-title"><span data-i18n="fieldTitle">Title</span> <span aria-hidden="true">*</span></label>
           <button type="button" id="dictate-title-btn" class="btn btn-ghost btn-xs dictate-btn" aria-pressed="false" title="Dictate title by voice">
-            <span aria-hidden="true">🎙️</span> Voice
+            <span aria-hidden="true">🎙️</span> <span data-i18n="voiceBtnSmall">Voice</span>
           </button>
         </div>
-        <span id="task-title-hint" class="hint">1–140 characters. Type or tap Voice to speak.</span>
+        <span id="task-title-hint" class="hint" data-i18n="fieldTitleHint">1–140 characters. Type or tap Voice to speak.</span>
         <input
           type="text"
           id="task-title"
@@ -272,47 +288,48 @@
           required
         >
         <div id="task-title-error" class="error-msg">
-          <span role="img" aria-label="Error">!</span> Please enter a task title.
+          <span role="img" aria-label="Error">!</span> <span data-i18n="fieldTitleError">Please enter a task title.</span>
         </div>
       </div>
 
       <div class="field">
         <div class="field-head-row">
-          <label for="task-description">Description</label>
+          <label for="task-description" data-i18n="fieldDesc">Description</label>
           <button type="button" id="dictate-desc-btn" class="btn btn-ghost btn-xs dictate-btn" aria-pressed="false" title="Dictate description by voice">
-            <span aria-hidden="true">🎙️</span> Voice
+            <span aria-hidden="true">🎙️</span> <span data-i18n="voiceBtnSmall">Voice</span>
           </button>
         </div>
-        <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add context, notes, or checklist…"></textarea>
+        <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add context, notes, or checklist…" data-i18n-placeholder="fieldDescPlaceholder"></textarea>
       </div>
 
       <div class="form-row-2">
         <div class="field">
-          <label for="task-status">Status</label>
+          <label for="task-status" data-i18n="labelStatus">Status</label>
           <select id="task-status" name="status">
-            <option value="todo">To Do</option>
-            <option value="in_progress">In Progress</option>
-            <option value="done">Done</option>
+            <option value="todo" data-i18n="statusTodo">To Do</option>
+            <option value="in_progress" data-i18n="statusInProgress">In Progress</option>
+            <option value="done" data-i18n="statusDone">Done</option>
           </select>
         </div>
 
         <div class="field">
-          <label for="task-priority">Priority</label>
+          <label for="task-priority" data-i18n="labelPriority">Priority</label>
           <select id="task-priority" name="priority">
-            <option value="low">Low</option>
-            <option value="medium" selected>Medium</option>
-            <option value="high">High</option>
-            <option value="urgent">Urgent</option>
+            <option value="low" data-i18n="prioLow">Low</option>
+            <option value="medium" selected data-i18n="prioMedium">Medium</option>
+            <option value="high" data-i18n="prioHigh">High</option>
+            <option value="urgent" data-i18n="prioUrgent">Urgent</option>
           </select>
         </div>
       </div>
 
       <div class="form-row-2">
         <div class="field">
-          <label for="task-category">Category</label>
+          <label for="task-category" data-i18n="fieldCategory">Category</label>
           <input type="text" id="task-category" name="category" maxlength="40" value="General" list="category-suggestions">
           <datalist id="category-suggestions">
             <option value="General"></option>
+            <option value="Coding"></option>
             <option value="Mobile"></option>
             <option value="Planning"></option>
             <option value="Work"></option>
@@ -322,25 +339,43 @@
         </div>
 
         <div class="field">
-          <label for="task-due-date">Due date</label>
+          <label for="task-due-date" data-i18n="fieldDueDate">Due date</label>
           <input type="date" id="task-due-date" name="due_date">
         </div>
       </div>
 
+      <div class="form-row-2">
+        <div class="field">
+          <label for="task-repeat" data-i18n="fieldRepeat">Repeat (Regular Task)</label>
+          <select id="task-repeat" name="repeat">
+            <option value="none" data-i18n="repeatNone">One-time</option>
+            <option value="daily" data-i18n="repeatDaily">Daily</option>
+            <option value="weekdays" data-i18n="repeatWeekdays">Weekdays (Mon–Fri)</option>
+            <option value="weekly" data-i18n="repeatWeekly">Weekly</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="task-reminder-time" data-i18n="fieldReminderTime">Reminder time</label>
+          <input type="time" id="task-reminder-time" name="reminder_time">
+          <span class="hint" data-i18n="fieldReminderHint">Get notified at this time (works while browser/app is open).</span>
+        </div>
+      </div>
+
       <fieldset class="visibility-fieldset">
-        <legend>Scope</legend>
+        <legend data-i18n="fieldScopeLegend">Scope</legend>
         <label class="radio-option">
           <input type="radio" name="visibility" value="private" checked>
-          <span><strong>Personal</strong> — Personal tasks and reminders</span>
+          <span data-i18n="scopePersonalDesc">Personal — Personal tasks and reminders</span>
         </label>
         <label class="radio-option">
           <input type="radio" name="visibility" value="team">
-          <span><strong>Team</strong> — Shared or collaborative work items</span>
+          <span data-i18n="scopeTeamDesc">Team — Shared or collaborative work items</span>
         </label>
       </fieldset>
 
       <div class="dialog-footer">
-        <button type="button" id="task-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="task-cancel-btn" class="btn btn-ghost" data-i18n="cancelBtn">Cancel</button>
         <button type="submit" id="task-save-btn" class="btn btn-primary">Save task</button>
       </div>
     </form>
@@ -349,13 +384,13 @@
   <!-- Delete Confirmation Dialog -->
   <dialog id="delete-dialog" class="modal-dialog modal-sm" closedby="any" aria-labelledby="delete-dialog-title">
     <div class="dialog-header">
-      <h1 id="delete-dialog-title">Delete this task?</h1>
+      <h1 id="delete-dialog-title" data-i18n="deleteTitle">Delete this task?</h1>
       <button type="button" id="delete-dialog-close" class="icon-btn" aria-label="Close dialog">&times;</button>
     </div>
     <p id="delete-dialog-body" class="dialog-body"></p>
     <form method="dialog" class="dialog-footer">
-      <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Cancel</button>
-      <button type="submit" value="delete" class="btn btn-danger">Delete task</button>
+      <button type="submit" value="cancel" class="btn btn-ghost" autofocus data-i18n="cancelBtn">Cancel</button>
+      <button type="submit" value="delete" class="btn btn-danger" data-i18n="deleteBtn">Delete task</button>
     </form>
   </dialog>
 
